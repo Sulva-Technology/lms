@@ -5,30 +5,27 @@ INSERT INTO universities (id, name, subdomain, domain, logo_url)
 VALUES ('00000000-0000-0000-0000-000000000001', 'Sulva Demo University', 'vui', 'vui.edu', NULL)
 ON CONFLICT DO NOTHING;
 
--- 2. Create Users (We'll use auth.users later if needed, but profiles are here)
--- Super Admin
-INSERT INTO profiles (id, university_id, first_name, last_name, email, role)
-VALUES ('11111111-1111-1111-1111-111111111111', '00000000-0000-0000-0000-000000000001', 'Super', 'Admin', 'superadmin@example.com', 'super_admin')
+-- 2. People. Since migration 045 a profile is only a person; the tenant and the
+-- role live on a membership per organisation, and super admins on platform_admins.
+INSERT INTO profiles (id, first_name, last_name, email)
+VALUES
+  ('11111111-1111-1111-1111-111111111111', 'Super', 'Admin', 'superadmin@example.com'),
+  ('22222222-2222-2222-2222-222222222222', 'Univ', 'Admin', 'admin@example.com'),
+  ('33333333-3333-3333-3333-333333333333', 'Dept', 'Admin', 'deptadmin@example.com'),
+  ('44444444-4444-4444-4444-444444444444', 'John', 'Lecturer', 'lecturer@example.com'),
+  ('55555555-5555-5555-5555-555555555555', 'Jane', 'Student', 'student@example.com')
 ON CONFLICT DO NOTHING;
 
--- University Admin
-INSERT INTO profiles (id, university_id, first_name, last_name, email, role)
-VALUES ('22222222-2222-2222-2222-222222222222', '00000000-0000-0000-0000-000000000001', 'Univ', 'Admin', 'admin@example.com', 'admin')
+INSERT INTO platform_admins (user_id)
+VALUES ('11111111-1111-1111-1111-111111111111')
 ON CONFLICT DO NOTHING;
 
--- Department Admin
-INSERT INTO profiles (id, university_id, first_name, last_name, email, role)
-VALUES ('33333333-3333-3333-3333-333333333333', '00000000-0000-0000-0000-000000000001', 'Dept', 'Admin', 'deptadmin@example.com', 'department_admin')
-ON CONFLICT DO NOTHING;
-
--- Lecturer
-INSERT INTO profiles (id, university_id, first_name, last_name, email, role)
-VALUES ('44444444-4444-4444-4444-444444444444', '00000000-0000-0000-0000-000000000001', 'John', 'Lecturer', 'lecturer@example.com', 'lecturer')
-ON CONFLICT DO NOTHING;
-
--- Student
-INSERT INTO profiles (id, university_id, first_name, last_name, email, role)
-VALUES ('55555555-5555-5555-5555-555555555555', '00000000-0000-0000-0000-000000000001', 'Jane', 'Student', 'student@example.com', 'student')
+INSERT INTO memberships (user_id, university_id, role)
+VALUES
+  ('22222222-2222-2222-2222-222222222222', '00000000-0000-0000-0000-000000000001', 'admin'),
+  ('33333333-3333-3333-3333-333333333333', '00000000-0000-0000-0000-000000000001', 'department_admin'),
+  ('44444444-4444-4444-4444-444444444444', '00000000-0000-0000-0000-000000000001', 'lecturer'),
+  ('55555555-5555-5555-5555-555555555555', '00000000-0000-0000-0000-000000000001', 'student')
 ON CONFLICT DO NOTHING;
 
 -- 3. Academic Structure

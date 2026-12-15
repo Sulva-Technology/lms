@@ -52,6 +52,23 @@ If the CLI is not linked to the project, paste each unapplied file into the Supa
 | `029_discussion_and_attendance_write_paths.sql` | Discussion post/reply/resolve policies; non-partial attendance unique index | Discussions, and taking attendance |
 | `030_lecturer_content_write_policies.sql` | Lecturers may write announcements, quiz questions and options | Announcements and quiz authoring |
 
+### Proving the set applies, without Docker
+
+`npm run db:replay` replays every migration in order, then `supabase/seed.sql`,
+into a throwaway `sulva_replay` database on any plain Postgres 15+. A shim
+(`supabase/shim/supabase-shim.sql`) stands in for the `auth` and `storage`
+schemas and the three API roles. The shim is not a security model; it proves
+the files apply, nothing more.
+
+```bash
+PGURL=postgres://postgres:postgres@localhost:5432/postgres npm run db:replay
+```
+
+On 2026-12-15 the full set `001`–`045` plus the seed replayed cleanly this way,
+which is the first time `031`–`045` have been executed anywhere. The seed had
+been broken since `045` dropped `profiles.university_id`; it now writes people
+to `memberships` and `platform_admins`.
+
 The legacy `vui_*` buckets are left in place because Supabase Storage blocks
 direct `DELETE` on `storage.objects` from SQL. Their policies are dropped, so
 RLS denies all access; remove the empty buckets from the dashboard if you want
@@ -150,6 +167,16 @@ Migrations are not automatically reversible. `020` is destructive — it deletes
 `RESEND_API_KEY`, `DAILY_API_KEY`, and the Upstash token are all rotated in the provider dashboard, then updated in the deployment's environment settings. No code change is required.
 
 To rotate Supabase keys, use Project Settings → API → "Reset". Everything reads them from the environment; no key is committed.
+
+**Outstanding:** a service-role key was committed in `e207552`. Rotating it in
+the dashboard is the only fix: rewriting history does not help, because clones
+and forks already hold it. After rotating, update `SUPABASE_SERVICE_ROLE_KEY`
+in every environment and confirm the old key returns 401:
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" "$NEXT_PUBLIC_SUPABASE_URL/rest/v1/universities?select=id" \
+  -H "apikey: <old key>" -H "Authorization: Bearer <old key>"
+```
 
 ## 9. Wildcard school subdomains
 
