@@ -24,7 +24,7 @@ export async function decideAfterSignIn(
   client: SupabaseLike,
   userId: string,
   tenantId: string | null,
-  options: { invited?: boolean } = {},
+  options: { invited?: boolean; continueTo?: string | null } = {},
 ): Promise<SignInOutcome> {
   const [{ data: profile }, platformAdmin, membership] = await Promise.all([
     client.from('profiles').select('id').eq('id', userId).maybeSingle(),
@@ -32,7 +32,12 @@ export async function decideAfterSignIn(
     tenantId ? getMembership(client, userId, tenantId) : Promise.resolve(null),
   ]);
 
+  // Someone who opened a class link before signing in goes back to it. Joining
+  // is how they gain standing here, so not having any yet is no reason to stop.
+  const joinPath = safeJoinPath(options.continueTo);
+
   if (tenantId) {
+    if (joinPath) return { kind: 'redirect', to: joinPath };
     if (membership) return { kind: 'redirect', to: getRoleRedirectPath(membership.role) };
     if (platformAdmin) return { kind: 'redirect', to: getRoleRedirectPath('super_admin') };
     // An invite carries its role in metadata and finishes in onboarding. Anyone
@@ -55,4 +60,10 @@ export async function decideAfterSignIn(
   if (!profile && !anyMembership) return { kind: 'redirect', to: '/start/classroom' };
 
   return { kind: 'reject', error: 'Sign in from your school web address instead of the platform site.' };
+}
+
+/** Only a join page may be resumed after sign-in; anything else is ignored. */
+export function safeJoinPath(value: string | null | undefined): string | null {
+  if (!value) return null;
+  return /^\/join(\/[A-Za-z0-9-]{1,20})?$/.test(value) ? value : null;
 }

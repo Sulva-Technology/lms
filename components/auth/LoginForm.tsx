@@ -12,9 +12,11 @@ import type { OAuthProviderOption } from "@/lib/auth/oauth-providers"
 export function LoginForm({
   providers = [],
   initialError = "",
+  continueTo,
 }: {
   providers?: OAuthProviderOption[]
   initialError?: string
+  continueTo?: string
 }) {
   const router = useRouter()
   const [isLoading, setIsLoading] = React.useState(false)
@@ -55,7 +57,8 @@ export function LoginForm({
     <form onSubmit={handleSubmit} className="space-y-5">
       <FormError>{error}</FormError>
 
-      <OAuthButtons providers={providers} onError={setError} />
+      <OAuthButtons providers={providers} onError={setError} continueTo={continueTo} />
+      {continueTo ? <input type="hidden" name="continueTo" value={continueTo} /> : null}
 
       <Field label="Email" htmlFor="email">
         <TextInput

@@ -4,6 +4,8 @@ import { requireRole } from "@/lib/auth/guards";
 import { LearningService } from "@/lib/services/learning.service";
 import { createClient } from "@/lib/supabase/server";
 import { describeDataError } from "@/lib/errors/data-error";
+import { ClassCodeCard } from "@/components/lecturer/ClassCodeCard";
+import { getEmailLinkOrigin } from "@/lib/tenant/origin";
 
 export default async function LecturerCourseContentPage({ params }: { params: Promise<{ sectionId: string }> }) {
   const { sectionId } = await params;
@@ -22,5 +24,21 @@ export default async function LecturerCourseContentPage({ params }: { params: Pr
     return <ErrorState message={describeDataError(error, "Could not load course content.")} />;
   }
 
-  return <CourseContentManager course={{ ...course, sectionId, sectionName: section.name }} modules={modules || []} />;
+  // RLS returns the code only to this class's lecturers (migration 046).
+  const [{ data: joinCode }, origin] = await Promise.all([
+    supabase.from("section_join_codes").select("code, enabled").eq("course_section_id", sectionId).maybeSingle(),
+    getEmailLinkOrigin(),
+  ]);
+
+  return (
+    <>
+      <ClassCodeCard
+        sectionId={sectionId}
+        initialCode={joinCode?.code ?? null}
+        initialEnabled={joinCode?.enabled ?? false}
+        origin={origin}
+      />
+      <CourseContentManager course={{ ...course, sectionId, sectionName: section.name }} modules={modules || []} />
+    </>
+  );
 }

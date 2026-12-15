@@ -21,6 +21,7 @@ export async function GET(request: NextRequest) {
   const tenant = await getTenantContext();
   const outcome = await decideAfterSignIn(createAdminClient(), user.id, tenant?.universityId ?? null, {
     invited: Boolean(user.user_metadata?.role),
+    continueTo: new URL(request.url).searchParams.get('to'),
   });
 
   if (outcome.kind === 'reject') {

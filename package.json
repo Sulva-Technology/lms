@@ -22,7 +22,8 @@
     "check:writes": "tsx scripts/check-write-paths.ts",
     "db:seed:superadmin": "tsx scripts/seed-super-admin.ts",
     "check:drift": "tsx scripts/check-drift.ts",
-    "db:replay": "bash scripts/replay-migrations.sh"
+    "db:replay": "bash scripts/replay-migrations.sh",
+    "check:policies": "bash scripts/check-policies.sh"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.1",

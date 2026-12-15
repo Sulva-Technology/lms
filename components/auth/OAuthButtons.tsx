@@ -31,9 +31,11 @@ function ProviderMark({ id }: { id: OAuthProviderOption["id"] }) {
 export function OAuthButtons({
   providers,
   onError,
+  continueTo,
 }: {
   providers: OAuthProviderOption[]
   onError: (message: string) => void
+  continueTo?: string
 }) {
   const [pending, setPending] = React.useState<string | null>(null)
 
@@ -41,7 +43,7 @@ export function OAuthButtons({
 
   const start = async (id: string) => {
     setPending(id)
-    const result = await oauthSignInAction(id)
+    const result = await oauthSignInAction(id, continueTo)
     if (result?.url) {
       window.location.assign(result.url)
       return

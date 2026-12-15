@@ -3,7 +3,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { loginSchema, forgotPasswordSchema, resetPasswordSchema } from '@/lib/validation/auth';
-import { decideAfterSignIn } from '@/lib/auth/post-sign-in';
+import { decideAfterSignIn, safeJoinPath } from '@/lib/auth/post-sign-in';
 import { getTenantContext } from '@/lib/tenant/context';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
@@ -33,6 +33,7 @@ export async function loginAction(formData: FormData) {
     const tenant = await getTenantContext();
     const outcome = await decideAfterSignIn(createAdminClient(), data.user.id, tenant?.universityId ?? null, {
       invited: Boolean(data.user.user_metadata?.role),
+      continueTo: formData.get('continueTo')?.toString() ?? null,
     });
 
     if (outcome.kind === 'reject') {
@@ -96,17 +97,19 @@ export type OAuthProvider = (typeof OAUTH_PROVIDERS)[number];
  * this same host, so a school's sign-in never detours through the platform
  * domain, and /auth/continue then applies the same rules as password login.
  */
-export async function oauthSignInAction(provider: string) {
+export async function oauthSignInAction(provider: string, continueTo?: string | null) {
   if (!OAUTH_PROVIDERS.includes(provider as OAuthProvider)) {
     return { error: 'That sign-in method is not available.' };
   }
 
   const supabase = await createClient();
   const origin = await getEmailLinkOrigin();
+  const resume = safeJoinPath(continueTo);
+  const next = resume ? `/auth/continue?to=${encodeURIComponent(resume)}` : '/auth/continue';
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: provider as OAuthProvider,
     options: {
-      redirectTo: `${origin}/auth/callback?next=/auth/continue`,
+      redirectTo: `${origin}/auth/callback?next=${encodeURIComponent(next)}`,
       // Microsoft only returns an email address when asked for it.
       scopes: provider === 'azure' ? 'email openid profile' : undefined,
       queryParams: provider === 'google' ? { prompt: 'select_account' } : undefined,

@@ -58,6 +58,24 @@ describe('decideAfterSignIn on a school host', () => {
   });
 });
 
+describe('decideAfterSignIn resuming a class link', () => {
+  it('returns a non-member to the join link they opened', async () => {
+    const client = stub({ memberships: [member(OTHER)] });
+    expect(await decideAfterSignIn(client, ADA, SCHOOL, { continueTo: '/join/ABC2DEF' })).toEqual({
+      kind: 'redirect',
+      to: '/join/ABC2DEF',
+    });
+  });
+
+  it('ignores anything that is not a join page', async () => {
+    const client = stub({ memberships: [member(SCHOOL, 'student')] });
+    expect(await decideAfterSignIn(client, ADA, SCHOOL, { continueTo: '/admin' })).toEqual({
+      kind: 'redirect',
+      to: '/student',
+    });
+  });
+});
+
 describe('decideAfterSignIn on the platform host', () => {
   it('admits the platform operator', async () => {
     const client = stub({ platformAdmin: true });
