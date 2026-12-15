@@ -6,6 +6,9 @@ import { createClient } from "@/lib/supabase/server";
 import { Target } from "lucide-react";
 import { describeDataError } from "@/lib/errors/data-error";
 
+// Drafting questions with the assistant can take most of a minute.
+export const maxDuration = 120;
+
 export default async function LecturerQuizzesPage() {
   const session = await requireRole("lecturer");
   const service = new QuizManagementService((await createClient()) as any);

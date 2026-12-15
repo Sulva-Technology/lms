@@ -415,3 +415,57 @@ Choose one provider and set `MESSAGING_PROVIDER`:
 
 `vercel.json` now holds two cron jobs, which fits the Hobby plan as long as
 each one runs at most once a day.
+
+## Teaching assistant (AI drafts)
+
+Lecturers get three assistant features. Claude drafts and the lecturer
+decides: nothing it writes is saved or shown to a student until a lecturer
+edits it and presses save.
+
+- **Draft with AI** in the quiz editor. The lecturer picks a lesson or pastes
+  notes, chooses how many questions and of which types, and gets editable
+  drafts. Before a draft is shown, its answer key is checked against the same
+  rules as the hand-written form: exactly one right answer for multiple
+  choice, accepted answers for short answers, a real True/False. Drafts that
+  fail the check are dropped.
+- **Draft feedback** in assignment grading. It pre-fills the feedback, picks a
+  level for each rubric criterion with a one-line reason, or suggests a mark
+  when there is no rubric. It flags low confidence, and work it could not
+  read, such as attachments.
+- **Suggest a mark** for written quiz answers in Review.
+
+Setup:
+1. Set `ANTHROPIC_API_KEY`, from the Claude Console under Settings → API keys.
+   `AI_MODEL` defaults to `claude-opus-5-5`.
+2. Apply migration `054_ai_usage_and_risk_alerts.sql`.
+
+Every call is written to `ai_usage` with its school, its user, the feature and
+its token counts. School admins can read their school's rows. Each school is
+capped at `AI_DAILY_LIMIT_PER_SCHOOL` calls a day (default 300, reset at
+midnight UTC), and each lecturer at 20 calls an hour. Charging schools for
+AI use can be built on `ai_usage`.
+
+The lecturer quiz, review and grading pages allow 120 seconds per request,
+because drafting can take most of a minute. On Vercel Hobby, check that the
+plan's function duration allows this.
+
+## At-risk students
+
+**At risk** (`/lecturer/at-risk`) scores every student in a lecturer's classes
+on four signals:
+- missing work;
+- average marks, and whether recent marks have fallen sharply;
+- days since the student last did anything in the class;
+- attendance, once three or more classes have been recorded.
+
+Each signal adds points. 5 or more points is **At risk**, 3 to 4 is **Watch**.
+Every flag is shown with its plain reasons, such as "3 pieces of work missing"
+or "no activity for 25 days". No AI is involved, so every flag can be
+explained. Students never see these labels.
+
+Every Monday the daily reminders job (`/api/cron/reminders`) also sends each
+lecturer one in-app and email summary of students who became high risk in
+their classes that week. The `risk_alerts` ledger keeps it to once per student
+per week. To force a run on another day, use
+`/api/cron/reminders?risk=1`; the response includes
+`"risk":{"sections":…,"flagged":…,"lecturers":…}`.

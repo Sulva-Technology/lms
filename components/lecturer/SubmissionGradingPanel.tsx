@@ -1,8 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { Check, Loader2, Save } from "lucide-react";
-import { motion } from "motion/react";
+import { AlertTriangle, Check, Loader2, Save, Sparkles } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { suggestFeedbackAction } from "@/app/actions/ai";
 import { gradeSubmissionAction } from "@/app/actions/grades";
 import { DataTable } from "@/components/ui/data-table";
 import { Drawer } from "@/components/ui/drawer";
@@ -25,12 +26,16 @@ export type SubmissionRow = {
   submitted_at: string | null;
 };
 
+type Suggestion = { confidence: "low" | "medium" | "high"; caution: string; reasons: Record<string, string> };
+
 export function SubmissionGradingPanel({
   assignment,
   submissions,
+  aiEnabled = false,
 }: {
   assignment: { id: string; title: string; totalPoints: number; rubric?: Rubric | null };
   submissions: SubmissionRow[];
+  aiEnabled?: boolean;
 }) {
   const [rows, setRows] = React.useState(submissions);
   const [active, setActive] = React.useState<SubmissionRow | null>(null);
@@ -42,8 +47,29 @@ export function SubmissionGradingPanel({
   const [error, setError] = React.useState("");
   const [message, setMessage] = React.useState("");
   const [pending, startTransition] = React.useTransition();
+  const [drafting, setDrafting] = React.useState(false);
+  const [suggestion, setSuggestion] = React.useState<Suggestion | null>(null);
+
+  // Fills the form with the assistant's draft. The lecturer edits and saves.
+  async function draftFeedback() {
+    if (!active) return;
+    const target = active.id;
+    setDrafting(true);
+    setError("");
+    const result = await suggestFeedbackAction(target);
+    setDrafting(false);
+    if ("error" in result) {
+      setError(result.error);
+      return;
+    }
+    setFeedback(result.feedback);
+    if (rubric) setPicks((current) => ({ ...current, ...result.rubricScores }));
+    else if (result.score != null) setScore(String(result.score));
+    setSuggestion({ confidence: result.confidence, caution: result.caution, reasons: result.reasons });
+  }
 
   function open(row: SubmissionRow) {
+    setSuggestion(null);
     setActive(row);
     setScore(row.score != null ? String(row.score) : "");
     setFeedback(row.feedback || "");
@@ -167,6 +193,43 @@ export function SubmissionGradingPanel({
               </div>
             </div>
 
+            {aiEnabled && (
+              <div className="rounded-2xl border border-primary/20 bg-primary-soft p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm text-ink">
+                    {suggestion ? "Draft filled in below. Read it, change what you disagree with, then save." : "Let the assistant draft feedback and a mark for you to edit."}
+                  </p>
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.96 }}
+                    onClick={draftFeedback}
+                    disabled={drafting}
+                    className="inline-flex items-center gap-1.5 rounded-pill bg-primary px-3 py-1.5 text-xs font-semibold text-primary-contrast transition hover:bg-primary-hover disabled:opacity-60"
+                  >
+                    {drafting ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
+                    {drafting ? "Reading the work…" : suggestion ? "Draft again" : "Draft feedback"}
+                  </motion.button>
+                </div>
+                <AnimatePresence>
+                  {suggestion && (suggestion.caution || suggestion.confidence === "low") ? (
+                    <motion.p
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={{ opacity: 0, height: 0 }}
+                      role="status"
+                      className="mt-2 flex items-start gap-2 text-xs text-warn"
+                    >
+                      <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden />
+                      <span>
+                        {suggestion.confidence === "low" ? "Low confidence. " : ""}
+                        {suggestion.caution}
+                      </span>
+                    </motion.p>
+                  ) : null}
+                </AnimatePresence>
+              </div>
+            )}
+
             {rubric && tally ? (
               <fieldset className="grid gap-3">
                 <legend className="flex w-full items-center justify-between text-xs font-semibold uppercase tracking-wide text-ink-subtle">
@@ -179,6 +242,12 @@ export function SubmissionGradingPanel({
                   <div key={criterion.id} className="rounded-2xl border border-line bg-surface p-3">
                     <p className="text-sm font-semibold text-ink">{criterion.title}</p>
                     {criterion.description && <p className="text-xs text-ink-muted">{criterion.description}</p>}
+                    {suggestion?.reasons[criterion.id] && (
+                      <p className="mt-1 flex items-start gap-1.5 text-xs text-primary">
+                        <Sparkles size={12} className="mt-0.5 shrink-0" aria-hidden />
+                        {suggestion.reasons[criterion.id]}
+                      </p>
+                    )}
                     <div role="radiogroup" aria-label={criterion.title} className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                       {criterion.levels.map((level) => {
                         const chosen = picks[criterion.id] === level.id;

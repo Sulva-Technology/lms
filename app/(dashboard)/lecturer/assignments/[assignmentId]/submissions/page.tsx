@@ -2,6 +2,7 @@ import { SubmissionGradingPanel, type SubmissionRow } from "@/components/lecture
 import { GenericList } from "@/components/academic/GenericList";
 import { EmptyState } from "@/components/ui/empty-state";
 import { requireRole } from "@/lib/auth/guards";
+import { aiConfigured } from "@/lib/ai/claude";
 import { readOr } from "@/lib/safe-read";
 import { createClient } from "@/lib/supabase/server";
 import { ArrowLeft, ClipboardCheck } from "lucide-react";
@@ -9,6 +10,9 @@ import Link from "next/link";
 import { CommentThread } from "@/components/comments/CommentThread";
 import { CommentService } from "@/lib/services/comment.service";
 import { parseRubric } from "@/lib/assessment/rubric";
+
+// The assistant can take most of a minute; actions inherit this limit.
+export const maxDuration = 120;
 
 export default async function LecturerSubmissionsPage({
   params,
@@ -86,6 +90,7 @@ export default async function LecturerSubmissionsPage({
         <EmptyState title="No submissions yet" description="Student submissions will appear here as they arrive." />
       ) : (
         <SubmissionGradingPanel
+          aiEnabled={aiConfigured()}
           assignment={{ id: assignment.id, title: assignment.title, totalPoints: assignment.total_points, rubric: parseRubric(assignment.rubric) }}
           submissions={submissions}
         />

@@ -50,7 +50,7 @@ function toQuiz(row: any): WorkItem {
 }
 
 /** Published work in the given sections. */
-async function loadWork(client: SupabaseLike, sectionIds: string[]): Promise<WorkItem[]> {
+export async function loadWork(client: SupabaseLike, sectionIds: string[]): Promise<WorkItem[]> {
   if (sectionIds.length === 0) return [];
   const [assignments, quizzes] = await Promise.all([
     client.from('assignments').select(ASSIGNMENT_COLUMNS).in('course_section_id', sectionIds).eq('is_published', true).is('deleted_at', null),
@@ -65,7 +65,7 @@ async function loadWork(client: SupabaseLike, sectionIds: string[]): Promise<Wor
  * What has been handed in, keyed by workKey. A draft is not handed in; a
  * finished quiz attempt is.
  */
-async function loadTurnedIn(client: SupabaseLike, items: WorkItem[], studentIds?: string[]) {
+export async function loadTurnedIn(client: SupabaseLike, items: WorkItem[], studentIds?: string[]) {
   const turnedIn = new Map<string, TurnIn>();
   const assignmentIds = items.filter((item) => item.kind === 'assignment').map((item) => item.id);
   const quizIds = items.filter((item) => item.kind === 'quiz').map((item) => item.id);
@@ -107,7 +107,7 @@ async function loadTurnedIn(client: SupabaseLike, items: WorkItem[], studentIds?
   return turnedIn;
 }
 
-async function enrolledBySection(client: SupabaseLike, sectionIds: string[]) {
+export async function enrolledBySection(client: SupabaseLike, sectionIds: string[]) {
   const map = new Map<string, string[]>();
   if (sectionIds.length === 0) return map;
   const { data, error } = await client

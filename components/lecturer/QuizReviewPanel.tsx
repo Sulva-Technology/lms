@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { CheckCircle2, Loader2, Save } from "lucide-react";
+import { CheckCircle2, Loader2, Save, Sparkles } from "lucide-react";
+import { suggestAnswerMarkAction } from "@/app/actions/ai";
 import { markQuizAnswerAction } from "@/app/actions/quizzes";
 
 export interface ReviewItem {
@@ -22,7 +23,7 @@ export interface ReviewItem {
  * Marking written answers one at a time. A saved card turns green and drops
  * under the "Marked" filter, so the waiting list visibly shrinks.
  */
-export function QuizReviewPanel({ items: initial }: { items: ReviewItem[] }) {
+export function QuizReviewPanel({ items: initial, aiEnabled = false }: { items: ReviewItem[]; aiEnabled?: boolean }) {
   const [items, setItems] = React.useState(initial);
   const [filter, setFilter] = React.useState<"waiting" | "all">(initial.some((item) => item.needsReview) ? "waiting" : "all");
   const waiting = items.filter((item) => item.needsReview).length;
@@ -53,6 +54,7 @@ export function QuizReviewPanel({ items: initial }: { items: ReviewItem[] }) {
           <ReviewCard
             key={item.id}
             item={item}
+            aiEnabled={aiEnabled}
             onSaved={(points, feedback) =>
               setItems((list) => list.map((row) => (row.id === item.id ? { ...row, points, feedback, needsReview: false } : row)))
             }
@@ -63,11 +65,33 @@ export function QuizReviewPanel({ items: initial }: { items: ReviewItem[] }) {
   );
 }
 
-function ReviewCard({ item, onSaved }: { item: ReviewItem; onSaved: (points: number, feedback: string) => void }) {
+function ReviewCard({
+  item,
+  aiEnabled,
+  onSaved,
+}: {
+  item: ReviewItem;
+  aiEnabled: boolean;
+  onSaved: (points: number, feedback: string) => void;
+}) {
   const [points, setPoints] = React.useState(item.points === null ? "" : String(item.points));
   const [feedback, setFeedback] = React.useState(item.feedback);
   const [pending, setPending] = React.useState(false);
   const [error, setError] = React.useState("");
+  const [suggesting, setSuggesting] = React.useState(false);
+  const [suggested, setSuggested] = React.useState<null | "low" | "medium" | "high">(null);
+
+  // Pre-fills the form only; the lecturer still saves the mark.
+  const suggest = async () => {
+    setSuggesting(true);
+    setError("");
+    const result = await suggestAnswerMarkAction(item.id);
+    setSuggesting(false);
+    if ("error" in result) return setError(result.error);
+    setPoints(String(result.points));
+    setFeedback(result.feedback);
+    setSuggested(result.confidence);
+  };
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -96,6 +120,33 @@ function ReviewCard({ item, onSaved }: { item: ReviewItem; onSaved: (points: num
       <blockquote className="mt-3 whitespace-pre-wrap rounded-xl bg-canvas-sunken p-4 text-sm leading-6 text-ink">
         {item.answer || <span className="text-ink-subtle">No answer given.</span>}
       </blockquote>
+      {aiEnabled && item.answer ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.96 }}
+            onClick={suggest}
+            disabled={suggesting}
+            className="inline-flex items-center gap-1.5 rounded-pill border border-primary/30 bg-primary-soft px-3 py-1.5 text-xs font-semibold text-primary transition hover:border-primary disabled:opacity-60"
+          >
+            {suggesting ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
+            {suggested ? "Suggest again" : "Suggest a mark"}
+          </motion.button>
+          <AnimatePresence>
+            {suggested ? (
+              <motion.span
+                initial={{ opacity: 0, x: -4 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0 }}
+                role="status"
+                className={`text-xs ${suggested === "low" ? "text-warn" : "text-ink-subtle"}`}
+              >
+                Suggested, {suggested} confidence. Check it before saving.
+              </motion.span>
+            ) : null}
+          </AnimatePresence>
+        </div>
+      ) : null}
       <div className="mt-4 grid gap-3 sm:grid-cols-[140px_1fr_auto] sm:items-end">
         <label className="grid gap-1 text-xs font-medium text-ink-muted">
           Points

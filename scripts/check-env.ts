@@ -55,6 +55,11 @@ const integrationEnvVars: Array<{ name: string; feature: string; degradation: st
     degradation: 'reminders and guardian summaries go by email only, and phones cannot be verified',
   },
   {
+    name: 'ANTHROPIC_API_KEY',
+    feature: 'Teaching assistant',
+    degradation: 'lecturers write every question and piece of feedback by hand',
+  },
+  {
     name: 'UPSTASH_REDIS_REST_URL',
     feature: 'Distributed rate limiting',
     degradation: 'rate limits are per-instance only and enforce little on serverless',
@@ -66,7 +71,7 @@ const integrationEnvVars: Array<{ name: string; feature: string; degradation: st
   },
 ];
 
-const optionalEnvVars = ['NEXT_PUBLIC_APP_URL', 'DAILY_API_URL', 'NEXT_PUBLIC_ROOT_DOMAIN', 'NEXT_PUBLIC_OAUTH_PROVIDERS', 'DEFAULT_PHONE_COUNTRY'];
+const optionalEnvVars = ['NEXT_PUBLIC_APP_URL', 'DAILY_API_URL', 'NEXT_PUBLIC_ROOT_DOMAIN', 'NEXT_PUBLIC_OAUTH_PROVIDERS', 'DEFAULT_PHONE_COUNTRY', 'AI_MODEL', 'AI_DAILY_LIMIT_PER_SCHOOL'];
 
 const checkEnv = (): void => {
   const missingRequired = requiredEnvVars.filter((name) => !process.env[name]);

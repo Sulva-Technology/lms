@@ -24,7 +24,7 @@ import {
   ShieldCheck,
   ListTodo,
   WifiOff,
-  ClipboardX,
+  ClipboardX, HeartPulse
 } from "lucide-react"
 import { NavSection, Role, NavItem } from "@/types/navigation"
 import { translateLabel, type Vocabulary } from "@/lib/ui/labels"
@@ -62,6 +62,7 @@ export const navigationConfig: NavSection[] = [
       { id: "l-assign", label: "Assignments", href: "/lecturer/assignments", icon: FileText, role: ["lecturer"] },
       { id: "l-quiz", label: "Quizzes", href: "/lecturer/quizzes", icon: Target, role: ["lecturer"] },
       { id: "l-missing", label: "Missing work", href: "/lecturer/missing", icon: ClipboardX, role: ["lecturer"] },
+      { id: "l-at-risk", label: "At risk", href: "/lecturer/at-risk", icon: HeartPulse, role: ["lecturer"] },
       { id: "l-gradebook", label: "Gradebook", href: "/lecturer/gradebook", icon: Award, role: ["lecturer"] },
       { id: "l-attendance", label: "Attendance", href: "/lecturer/attendance", icon: Users, role: ["lecturer"] },
       { id: "l-qa", label: "Questions", href: "/lecturer/questions", icon: MessageSquare, role: ["lecturer"] },

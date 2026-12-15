@@ -10,6 +10,7 @@ import {
 } from "@/app/actions/quizzes";
 import { CHOICE_TYPES, QUESTION_TYPE_LABELS, QUESTION_TYPES, type QuestionType } from "@/lib/quiz/scoring";
 import type { BankEntry } from "@/lib/services/question-bank.service";
+import { AiQuizDrafter } from "@/components/lecturer/AiQuizDrafter";
 
 const inputClass =
   "w-full rounded-xl border border-line bg-surface px-4 py-3 text-sm text-ink outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
@@ -32,7 +33,7 @@ export function QuizQuestionEditor({
   nextIndex: number;
   onDone: (message: string) => void;
 }) {
-  const [tab, setTab] = React.useState<"write" | "bank">("write");
+  const [tab, setTab] = React.useState<"write" | "bank" | "ai">("write");
   const [type, setType] = React.useState<QuestionType>("multiple_choice");
   const [options, setOptions] = React.useState<Option[]>(blankOptions());
   const [error, setError] = React.useState("");
@@ -88,8 +89,8 @@ export function QuizQuestionEditor({
 
   return (
     <div className="grid gap-5">
-      <div role="tablist" aria-label="How to add a question" className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-canvas-sunken p-1">
-        {(["write", "bank"] as const).map((value) => (
+      <div role="tablist" aria-label="How to add a question" className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-canvas-sunken p-1">
+        {(["write", "bank", "ai"] as const).map((value) => (
           <button
             key={value}
             role="tab"
@@ -99,12 +100,14 @@ export function QuizQuestionEditor({
             className={`relative rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${tab === value ? "text-ink" : "text-ink-muted hover:text-ink"}`}
           >
             {tab === value ? <motion.span layoutId="question-tab" className="absolute inset-0 rounded-lg bg-surface shadow-sm" /> : null}
-            <span className="relative">{value === "write" ? "Write a question" : "From question bank"}</span>
+            <span className="relative">{value === "write" ? "Write" : value === "bank" ? "Question bank" : "Draft with AI"}</span>
           </button>
         ))}
       </div>
 
-      {tab === "bank" ? (
+      {tab === "ai" ? (
+        <AiQuizDrafter quizId={quizId} nextIndex={nextIndex} onDone={onDone} />
+      ) : tab === "bank" ? (
         <BankPicker quizId={quizId} onDone={onDone} />
       ) : (
         <form onSubmit={submit} className="grid gap-4">

@@ -4,11 +4,15 @@ import { GenericList } from "@/components/academic/GenericList";
 import { EmptyState } from "@/components/ui/empty-state";
 import { QuizReviewPanel, type ReviewItem } from "@/components/lecturer/QuizReviewPanel";
 import { requireRole } from "@/lib/auth/guards";
+import { aiConfigured } from "@/lib/ai/claude";
 import { createClient } from "@/lib/supabase/server";
 
 const one = (value: any) => (Array.isArray(value) ? value[0] : value);
 
 /** Every written answer on one quiz, the ones still waiting for a mark first. */
+// The assistant can take most of a minute; actions inherit this limit.
+export const maxDuration = 120;
+
 export default async function QuizReviewPage({ params }: { params: Promise<{ quizId: string }> }) {
   const { quizId } = await params;
   const session = await requireRole("lecturer");
@@ -66,7 +70,7 @@ export default async function QuizReviewPage({ params }: { params: Promise<{ qui
       ) : items.length === 0 ? (
         <EmptyState title="Nothing to mark" description="Essay and short answers will appear here once students submit." />
       ) : (
-        <QuizReviewPanel items={items} />
+        <QuizReviewPanel items={items} aiEnabled={aiConfigured()} />
       )}
     </GenericList>
   );
