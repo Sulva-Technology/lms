@@ -5,10 +5,22 @@ import { ProfileForm } from "@/components/settings/ProfileForm";
 import { STORAGE_BUCKETS } from "@/lib/storage/paths";
 import { env } from "@/lib/env";
 import { SettingsIcon } from "lucide-react";
+import { PhoneCard } from "@/components/settings/PhoneCard";
+import { GuardiansCard, type GuardianRow } from "@/components/settings/GuardiansCard";
+import { createClient } from "@/lib/supabase/server";
+import { maskPhone } from "@/lib/messaging/phone";
+import { textSender } from "@/lib/messaging/providers";
+import { MAX_GUARDIANS } from "@/lib/services/guardian.service";
 
 export default async function StudentSettingsPage() {
   const session = await requireRole("student");
   const preferences = (session.profile as any).preferences || {};
+  const supabase = await createClient();
+  const [{ data: contact }, { data: guardians }] = await Promise.all([
+    supabase.from("contact_channels").select("phone_e164, verified_at, sms_opt_in, whatsapp_opt_in").eq("user_id", session.user.id).maybeSingle(),
+    supabase.from("guardians").select("id, name, email, relationship, status").eq("student_id", session.user.id).neq("status", "revoked").order("created_at"),
+  ]);
+  const sender = textSender();
 
   async function save(formData: FormData) {
     "use server";
@@ -47,6 +59,17 @@ export default async function StudentSettingsPage() {
         </label>
         <button className="w-fit rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-contrast hover:bg-primary-hover">Save settings</button>
       </form>
+      <PhoneCard
+        textingOn={Boolean(sender)}
+        whatsappOn={Boolean(sender?.channels.includes("whatsapp"))}
+        initial={{
+          masked: contact?.phone_e164 ? maskPhone(contact.phone_e164) : null,
+          verified: Boolean(contact?.verified_at),
+          sms: Boolean(contact?.sms_opt_in),
+          whatsapp: Boolean(contact?.whatsapp_opt_in),
+        }}
+      />
+      <GuardiansCard initial={(guardians || []) as GuardianRow[]} max={MAX_GUARDIANS} />
     </GenericList>
   );
 }

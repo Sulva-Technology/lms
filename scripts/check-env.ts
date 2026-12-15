@@ -50,6 +50,11 @@ const integrationEnvVars: Array<{ name: string; feature: string; degradation: st
     degradation: 'the reminder job refuses to run, so students get no "due soon" nudges',
   },
   {
+    name: 'MESSAGING_PROVIDER',
+    feature: 'SMS / WhatsApp',
+    degradation: 'reminders and guardian summaries go by email only, and phones cannot be verified',
+  },
+  {
     name: 'UPSTASH_REDIS_REST_URL',
     feature: 'Distributed rate limiting',
     degradation: 'rate limits are per-instance only and enforce little on serverless',
@@ -61,7 +66,7 @@ const integrationEnvVars: Array<{ name: string; feature: string; degradation: st
   },
 ];
 
-const optionalEnvVars = ['NEXT_PUBLIC_APP_URL', 'DAILY_API_URL', 'NEXT_PUBLIC_ROOT_DOMAIN', 'NEXT_PUBLIC_OAUTH_PROVIDERS'];
+const optionalEnvVars = ['NEXT_PUBLIC_APP_URL', 'DAILY_API_URL', 'NEXT_PUBLIC_ROOT_DOMAIN', 'NEXT_PUBLIC_OAUTH_PROVIDERS', 'DEFAULT_PHONE_COUNTRY'];
 
 const checkEnv = (): void => {
   const missingRequired = requiredEnvVars.filter((name) => !process.env[name]);

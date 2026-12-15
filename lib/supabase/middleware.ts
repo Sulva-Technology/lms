@@ -29,6 +29,8 @@ const PUBLIC_PREFIXES = [
   '/sw.js',
   '/pwa-icon/',
   '/launch',
+  // Guardians have no account; the token in their email link is the key.
+  '/guardian/',
 ]
 
 const isPublicPath = (pathname: string) =>

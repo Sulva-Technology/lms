@@ -1,6 +1,6 @@
 import type { EmailBody } from './send';
 
-const escapeHtml = (value: string): string =>
+export const escapeHtml = (value: string): string =>
   value
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -8,7 +8,7 @@ const escapeHtml = (value: string): string =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
-const layout = (heading: string, bodyHtml: string, url: string, cta: string): string => `
+export const layout = (heading: string, bodyHtml: string, url: string, cta: string): string => `
 <div style="font-family:ui-sans-serif,system-ui,sans-serif;background:#020617;padding:32px;color:#e2e8f0">
   <div style="max-width:560px;margin:0 auto;background:#0f172a;border:1px solid rgba(255,255,255,0.08);border-radius:24px;padding:32px">
     <h1 style="margin:0 0 16px;font-size:20px;color:#ffffff">${escapeHtml(heading)}</h1>

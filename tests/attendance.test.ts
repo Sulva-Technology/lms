@@ -138,7 +138,7 @@ describe('AttendanceService.calculateFromLiveClass', () => {
   });
 
   it('keeps the period of a register already tied to the live class', async () => {
-    const { client, inserted } = stub({
+    const { client, tables } = stub({
       assigned: true,
       sessions: [
         { id: 'sess1', course_section_id: 'sec1', date: '2026-09-01', period: 4, live_class_id: 'lc1' },
@@ -147,7 +147,10 @@ describe('AttendanceService.calculateFromLiveClass', () => {
 
     await new AttendanceService(client).calculateFromLiveClass('uni1', 'lec1', 'lc1');
 
-    expect(inserted.attendance_sessions[0].period).toBe(4);
+    // The existing register is updated in place, not duplicated.
+    const registers = tables.attendance_sessions.filter((row) => row.live_class_id === 'lc1');
+    expect(registers).toHaveLength(1);
+    expect(registers[0].period).toBe(4);
   });
 
   it('rejects a lecturer who does not teach the live class section', async () => {

@@ -363,3 +363,55 @@ to the `secret` it returns.
 Apply migration `052_adaptive_video.sql` first. Videos uploaded before the
 provider was configured keep playing as MP4; re-upload one to stream it.
 Lecturers see "Optimising for mobile data…" until the provider reports back.
+
+## Text messages and guardian summaries
+
+Students add a phone number under **Settings → Phone**. A 6-digit code is
+texted to it, it expires after 10 minutes, and five wrong guesses cancel it.
+Only verified numbers that have opted in get texts. Students choose SMS,
+WhatsApp, or both. Due-date reminders and lecturer nudges then go by text as
+well as in-app and email.
+
+Choose one provider and set `MESSAGING_PROVIDER`:
+
+- **Termii** (`termii`): set `TERMII_BASE_URL` (the base URL on your Termii
+  dashboard, since each account has its own), `TERMII_API_KEY`, and
+  `TERMII_SENDER_ID`, a registered sender ID. Texts go on the `dnd` channel, so
+  they still reach DND-listed Nigerian lines. Set `TERMII_WHATSAPP_DEVICE` to
+  allow WhatsApp.
+- **Twilio** (`twilio`): set `TWILIO_ACCOUNT_SID` and either
+  `TWILIO_AUTH_TOKEN`, or `TWILIO_API_KEY` with `TWILIO_API_SECRET`. Then set
+  `TWILIO_FROM` or `TWILIO_MESSAGING_SERVICE_SID`. WhatsApp needs both of these:
+  - `TWILIO_WHATSAPP_FROM`;
+  - an approved Content template whose only variable `{{1}}` is the message,
+    set as `TWILIO_WHATSAPP_CONTENT_SID`. WhatsApp refuses business-started free
+    text.
+
+`DEFAULT_PHONE_COUNTRY` (default `NG`) decides how a local number such as
+`0803 123 4567` is read.
+
+**Guardians.** A student invites up to four parents or guardians under
+**Settings → Guardians**.
+- **Invite:** each one receives an email with a confirm button and gets
+  nothing more until they press it. It is a button, not a link, so mail
+  scanners cannot confirm on their behalf.
+- **Weekly summary:** every Friday at 15:00 UTC, `GET /api/cron/guardian-digest`
+  sends each active guardian a summary of the week covering missing work, work
+  due in the coming week, and grades returned. It goes by email, and also by
+  text if they opted in.
+- **Stopping it:** each email has a one-click unsubscribe link, and the
+  student can remove a guardian at any time.
+
+1. Apply migration `053_contacts_and_guardians.sql`.
+2. The digest uses the same `CRON_SECRET` as reminders. Check it by hand:
+
+   ```bash
+   curl -s -H "Authorization: Bearer $CRON_SECRET" https://<app>/api/cron/guardian-digest
+   # {"ok":true,"guardians":12,"emailed":12,"texted":5}
+   ```
+
+   A second run in the same week reports `"guardians":0`. The
+   `guardian_digests` ledger allows one summary per guardian per week.
+
+`vercel.json` now holds two cron jobs, which fits the Hobby plan as long as
+each one runs at most once a day.

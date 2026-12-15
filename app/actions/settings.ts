@@ -67,9 +67,11 @@ export async function updateStudentSettingsAction(payload: unknown) {
   const parsed = studentSettingsSchema.safeParse(payload);
   if (!parsed.success) return { error: parsed.error.issues[0].message };
 
+  // Merge, not replace: other preferences live in the same object.
+  const { data: current } = await adminClient.from("profiles").select("preferences").eq("id", session.user.id).maybeSingle();
   const { error } = await adminClient
     .from("profiles")
-    .update({ preferences: parsed.data })
+    .update({ preferences: { ...(current?.preferences || {}), ...parsed.data } })
     .eq("id", session.user.id);
   if (error) return { error: error.message };
   revalidatePath("/student/settings");

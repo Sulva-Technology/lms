@@ -2,6 +2,7 @@ import type { SupabaseLike } from '@/lib/auth/membership';
 import { NotificationService } from '@/lib/services/notification.service';
 import { renderWorkReminderEmail } from '@/lib/email/templates';
 import { emailLinkOrigin } from '@/lib/tenant/url';
+import type { ContactService } from '@/lib/services/contact.service';
 import {
   dueIn,
   dueSoonTargets,
@@ -232,7 +233,7 @@ export class WorkQueueService {
 export class ReminderService {
   constructor(
     private admin: SupabaseLike,
-    private options: { now?: Date; rootDomain: string; appUrl: string },
+    private options: { now?: Date; rootDomain: string; appUrl: string; texts?: ContactService | null },
   ) {}
 
   private get now() {
@@ -312,6 +313,16 @@ export class ReminderService {
             nudgedBy,
           }),
       });
+
+      // Text students who verified a number and asked for texts.
+      if (this.options.texts) {
+        const targets = await this.options.texts.textTargets(studentIds);
+        await this.options.texts.textEach(targets, () =>
+          nudgedBy
+            ? `${nudgedBy}: please hand in "${item.title}" (${item.courseCode})${when ? `, due ${when}` : ''}. ${url}`
+            : `Reminder: "${item.title}" (${item.courseCode}) is due ${when}. ${url}`,
+        );
+      }
     }
     return sent;
   }

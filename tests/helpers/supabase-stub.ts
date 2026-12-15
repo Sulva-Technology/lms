@@ -56,6 +56,7 @@ export function createSupabaseStub(seed: Record<string, Row[]>): SupabaseStub {
     const disjunctions: Array<Array<[string, string]>> = [];
     const ranges: Array<[string, 'gt' | 'gte' | 'lt' | 'lte', any]> = [];
     let ignoreConflictOn: string[] | null = null;
+    let mergeConflictOn: string[] | null = null;
     let sort: { column: string; ascending: boolean } | null = null;
     let take: number | null = null;
     let mode: 'select' | 'insert' | 'update' | 'delete' = 'select';
@@ -109,6 +110,30 @@ export function createSupabaseStub(seed: Record<string, Row[]>): SupabaseStub {
             kept.push(row);
           }
           rows = kept;
+        }
+        // A plain upsert updates the row that collides and inserts the rest,
+        // as Postgres's ON CONFLICT DO UPDATE does.
+        if (mergeConflictOn) {
+          const keys = mergeConflictOn;
+          const fresh: Row[] = [];
+          const written: Row[] = [];
+          for (const row of rows) {
+            const existing = tables[table].find((candidate) => keys.every((column) => candidate[column] === row[column]));
+            if (existing) {
+              const { id: _ignored, ...changes } = row;
+              Object.assign(existing, changes);
+              record(updated, table, existing);
+              written.push(existing);
+            } else {
+              fresh.push(row);
+            }
+          }
+          for (const row of fresh) {
+            tables[table].push(row);
+            record(inserted, table, row);
+          }
+          settled = [...written, ...fresh];
+          return settled;
         }
         for (const row of rows) {
           tables[table].push(row);
@@ -168,6 +193,7 @@ export function createSupabaseStub(seed: Record<string, Row[]>): SupabaseStub {
         if (options?.onConflict) {
           upsertConflicts[table] = options.onConflict.split(',').map((column) => column.trim());
           if (options.ignoreDuplicates) ignoreConflictOn = upsertConflicts[table];
+          else mergeConflictOn = upsertConflicts[table];
         }
         return chain;
       },

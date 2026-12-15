@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { env } from '@/lib/env';
+import { ContactService } from '@/lib/services/contact.service';
+import { textSender } from '@/lib/messaging/providers';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { ReminderService } from '@/lib/services/work.service';
 import { cronAuthorized } from '@/lib/cron/auth';
@@ -31,6 +33,7 @@ export async function GET(request: NextRequest) {
     const result = await new ReminderService(createAdminClient(), {
       rootDomain: env.NEXT_PUBLIC_ROOT_DOMAIN,
       appUrl: env.NEXT_PUBLIC_APP_URL,
+      texts: textSender() ? new ContactService(createAdminClient(), textSender()) : null,
     }).sendDueSoon(hours);
     return NextResponse.json({ ok: true, windowHours: hours, ...result });
   } catch (error) {

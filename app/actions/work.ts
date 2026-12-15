@@ -7,6 +7,8 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { requireRole } from '@/lib/auth/guards';
 import { rateLimit } from '@/lib/rate-limit';
 import { env } from '@/lib/env';
+import { ContactService } from '@/lib/services/contact.service';
+import { textSender } from '@/lib/messaging/providers';
 import { loadWorkItem, ReminderService } from '@/lib/services/work.service';
 
 const nudgeSchema = z.object({
@@ -47,6 +49,7 @@ export async function nudgeStudentsAction(payload: z.infer<typeof nudgeSchema>) 
     const result = await new ReminderService(createAdminClient(), {
       rootDomain: env.NEXT_PUBLIC_ROOT_DOMAIN,
       appUrl: env.NEXT_PUBLIC_APP_URL,
+      texts: textSender() ? new ContactService(createAdminClient(), textSender()) : null,
     }).nudge({ item, studentIds: parsed.data.studentIds, lecturerId: session.user.id, lecturerName });
     revalidatePath('/lecturer/missing');
     return { success: true as const, ...result };
