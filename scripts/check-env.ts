@@ -60,6 +60,11 @@ const integrationEnvVars: Array<{ name: string; feature: string; degradation: st
     degradation: 'lecturers write every question and piece of feedback by hand',
   },
   {
+    name: 'PAYMENT_PROVIDER',
+    feature: 'Paid classes',
+    degradation: 'every class is free to join; lecturers can set a price but cannot start charging',
+  },
+  {
     name: 'UPSTASH_REDIS_REST_URL',
     feature: 'Distributed rate limiting',
     degradation: 'rate limits are per-instance only and enforce little on serverless',

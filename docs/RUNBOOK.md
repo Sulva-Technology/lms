@@ -469,3 +469,55 @@ their classes that week. The `risk_alerts` ledger keeps it to once per student
 per week. To force a run on another day, use
 `/api/cron/reminders?risk=1`; the response includes
 `"risk":{"sections":…,"flagged":…,"lecturers":…}`.
+
+## Paid classes
+
+A lecturer can charge to join a class. On the class page, under the class
+code, **Price to join** takes a currency (NGN, GHS, KES, ZAR, USD, GBP or EUR)
+and an amount. **Start charging** turns it on, and **Make it free** turns it
+off. Students already in the class are never charged.
+
+A student who enters the code of a paid class sees the price and a **Pay**
+button. Pay opens the provider's own hosted page, so card details never touch
+this site. The student comes back to `/join/paid/<reference>`, which asks the
+provider directly whether the money arrived. The page checks again every few
+seconds until the provider confirms.
+
+The student gets the seat only after all of these hold:
+1. A provider event arrived, either a signed webhook or the return page.
+2. The server re-verified the payment with the provider's API. Paystack is
+   checked with `GET /transaction/verify/{reference}`, Flutterwave with
+   `GET /v3/transactions/{id}/verify`, and Stripe by retrieving the Checkout
+   Session.
+3. The reference, currency and amount (at least the stored price) all match.
+
+The `payments` row moves from `pending` to `paid` only once, so webhook
+retries and page refreshes cannot admit a student twice or count a payment
+twice. A short payment or a wrong currency is marked `failed` with a reason,
+and no seat is given. Lecturers see what has been collected for each class.
+School admins can read every payment at their school.
+
+Setup:
+1. Apply migration `055_class_payments.sql`.
+2. Set `PAYMENT_PROVIDER` and that provider's keys (see `.env.example`).
+3. Point the provider's webhook at
+   `https://<domain>/api/webhooks/payments/<paystack|flutterwave|stripe>`.
+   - Paystack signs with the secret key in `x-paystack-signature`.
+   - Flutterwave sends the dashboard's secret hash in `verif-hash`; set the
+     same value as `FLW_WEBHOOK_HASH`.
+   - Stripe needs `checkout.session.completed`,
+     `checkout.session.async_payment_succeeded`,
+     `checkout.session.async_payment_failed` and `checkout.session.expired`.
+     Set its `whsec_` secret as `STRIPE_WEBHOOK_SECRET`.
+   On school subdomains the webhook can use the root domain, because
+   references are unique across all schools.
+4. Make a test payment with the provider's test keys before going live.
+
+Limits today:
+- All money lands in the platform's one provider account. Paying each school
+  its share is done by hand for now. Paystack subaccounts or Stripe Connect
+  are the next step for automatic splits.
+- Paystack's newer `Paystack-Signature` header is not read yet. The
+  `x-paystack-signature` header is checked, and Paystack still sends it.
+- Refunds are made from the provider's dashboard. They do not remove the
+  student from the class.

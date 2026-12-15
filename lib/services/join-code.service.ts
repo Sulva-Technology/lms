@@ -31,6 +31,14 @@ export interface JoinPreview {
   teacherName: string | null;
 }
 
+export interface ClassPrice {
+  amountMinor: number;
+  currency: string;
+}
+
+/** `price` is set when the class charges to join and the student has not paid yet. */
+export type JoinResult = JoinPreview & { alreadyEnrolled: boolean; price: ClassPrice | null };
+
 export interface JoinInput {
   code: string;
   tenantId: string | null;
@@ -93,7 +101,12 @@ export class JoinCodeService {
     };
   }
 
-  async join(input: JoinInput): Promise<JoinPreview & { alreadyEnrolled: boolean }> {
+  /**
+   * Everything that must hold before a student may have this class, without
+   * changing anything: the code, staff status, the plan's seats, the class's
+   * room. Checkout runs this too, so nobody pays for a seat they cannot have.
+   */
+  async check(input: JoinInput): Promise<{ preview: JoinPreview; isMember: boolean; alreadyEnrolled: boolean }> {
     const preview = await this.preview(input.code, input.tenantId);
     const userId = input.user.id;
 
@@ -101,12 +114,7 @@ export class JoinCodeService {
     if (membership && membership.role !== 'student') {
       throw new JoinError('You are staff at this school, so you cannot join a class as a student.');
     }
-
-    if (!membership) {
-      await this.requireSeatAtOrganisation(preview.universityId);
-      await this.ensureProfile(input);
-      await addMembership(this.admin, { userId, universityId: preview.universityId, role: 'student' });
-    }
+    if (!membership) await this.requireSeatAtOrganisation(preview.universityId);
 
     const { data: existing, error: existingError } = await this.admin
       .from('course_enrollments')
@@ -115,22 +123,54 @@ export class JoinCodeService {
       .eq('student_id', userId)
       .maybeSingle();
     if (existingError) throw new Error(existingError.message);
-    if (existing?.status === 'active') return { ...preview, alreadyEnrolled: true };
+    const alreadyEnrolled = existing?.status === 'active';
+    if (!alreadyEnrolled) await this.requireRoom(preview.sectionId);
 
-    await this.requireRoom(preview.sectionId);
+    return { preview, isMember: Boolean(membership), alreadyEnrolled };
+  }
 
-    const { error: enrollError } = await this.admin.from('course_enrollments').upsert(
+  /** The class's price, when it charges to join. */
+  async priceFor(sectionId: string): Promise<ClassPrice | null> {
+    const { data, error } = await this.admin
+      .from('section_prices')
+      .select('amount_minor, currency, active')
+      .eq('course_section_id', sectionId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!data?.active || !(Number(data.amount_minor) > 0)) return null;
+    return { amountMinor: Number(data.amount_minor), currency: String(data.currency) };
+  }
+
+  async join(input: JoinInput): Promise<JoinResult> {
+    const { preview, isMember, alreadyEnrolled } = await this.check(input);
+    if (alreadyEnrolled) return { ...preview, alreadyEnrolled: true, price: null };
+
+    // A paid class is joined through checkout; nothing is written here.
+    const price = await this.priceFor(preview.sectionId);
+    if (price) return { ...preview, alreadyEnrolled: false, price };
+
+    if (!isMember) await this.ensureProfile(input);
+    await this.admit({ userId: input.user.id, universityId: preview.universityId, sectionId: preview.sectionId });
+    return { ...preview, alreadyEnrolled: false, price: null };
+  }
+
+  /**
+   * Gives the student their place: a student membership if they had none, and
+   * an active enrolment. Safe to repeat. After a confirmed payment this runs
+   * without the seat and room checks: the student paid, and the promise is kept.
+   */
+  async admit(input: { userId: string; universityId: string; sectionId: string }) {
+    await addMembership(this.admin, { userId: input.userId, universityId: input.universityId, role: 'student' });
+    const { error } = await this.admin.from('course_enrollments').upsert(
       {
-        university_id: preview.universityId,
-        course_section_id: preview.sectionId,
-        student_id: userId,
+        university_id: input.universityId,
+        course_section_id: input.sectionId,
+        student_id: input.userId,
         status: 'active',
       },
       { onConflict: 'course_section_id,student_id' },
     );
-    if (enrollError) throw new Error(enrollError.message);
-
-    return { ...preview, alreadyEnrolled: false };
+    if (error) throw new Error(error.message);
   }
 
   /**
@@ -181,7 +221,7 @@ export class JoinCodeService {
    * A first Google or Microsoft sign-in has an account but no profile. The
    * provider usually supplies a name; the form asks only when it did not.
    */
-  private async ensureProfile(input: JoinInput) {
+  async ensureProfile(input: JoinInput) {
     const { data: profile } = await this.admin
       .from('profiles')
       .select('id')

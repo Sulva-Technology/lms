@@ -8,6 +8,7 @@ import { requireRole } from '@/lib/auth/guards';
 import { getTenantContext } from '@/lib/tenant/context';
 import { rateLimit } from '@/lib/rate-limit';
 import { generateJoinCode, JoinCodeService, JoinError } from '@/lib/services/join-code.service';
+import { formatMoney, paymentsConfigured } from '@/lib/payments/providers';
 
 const joinSchema = z.object({
   code: z.string().trim().min(1, 'Enter the class code your teacher shared.').max(20),
@@ -43,6 +44,15 @@ export async function joinClassAction(formData: FormData) {
       firstName: parsed.data.firstName,
       lastName: parsed.data.lastName,
     });
+    if (result.price) {
+      return {
+        paymentRequired: true,
+        price: result.price,
+        priceLabel: formatMoney(result.price.amountMinor, result.price.currency),
+        courseTitle: result.courseTitle,
+        paymentsReady: paymentsConfigured(),
+      };
+    }
     revalidatePath('/student', 'layout');
     return {
       success: true,
