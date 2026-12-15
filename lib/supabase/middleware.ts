@@ -13,6 +13,7 @@ const PUBLIC_PREFIXES = [
   '/forgot-password',
   '/reset-password',
   '/auth/callback',
+  '/auth/continue',
   '/invite',
   '/verify',
   '/design-system',
@@ -141,8 +142,12 @@ export const updateSession = async (request: NextRequest) => {
     const adminClient = createAdminClient()
     const access = await resolveAccess(adminClient as unknown as SupabaseLike, user.id, tenantId)
 
+    // Joining a class by code and starting a free classroom are how an account
+    // with no standing anywhere gets some, so both stay reachable to it.
+    const isJoinFlow = pathname === '/join' || pathname.startsWith('/join/') || pathname.startsWith('/start/')
+
     // Authenticated invited users without a profile must finish onboarding.
-    if (!access.hasProfile && !pathname.startsWith('/onboarding') && !pathname.startsWith('/reset-password')) {
+    if (!access.hasProfile && !isJoinFlow && !pathname.startsWith('/onboarding') && !pathname.startsWith('/reset-password')) {
       const url = request.nextUrl.clone()
       url.pathname = '/onboarding/profile'
       url.search = ''
@@ -152,7 +157,7 @@ export const updateSession = async (request: NextRequest) => {
     // An account with no standing at this school must not be usable on its
     // host. Cookies carry no Domain attribute, so signing out here never
     // touches the person's session at another school.
-    if (access.hasProfile && tenantId && !access.role) {
+    if (access.hasProfile && tenantId && !access.role && !isJoinFlow) {
       await supabase.auth.signOut()
       const url = request.nextUrl.clone()
       url.pathname = '/login'

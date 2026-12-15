@@ -1,3 +1,4 @@
+import { matricNumbers } from '@/lib/auth/matric';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { AttendanceChange, AttendanceStatus, MarkAttendancePayload } from '@/types/attendance';
 
@@ -203,17 +204,20 @@ export class AttendanceService {
 
     const { data, error } = await this.supabase
       .from('attendance_records')
-      .select('student_id,status,course_section_id,profiles(first_name,last_name,email,student_id)')
+      .select('student_id,status,course_section_id,university_id,profiles(first_name,last_name,email)')
       .in('course_section_id', sectionIds);
 
     if (error) throw error;
+
+    const rows = data || [];
+    const matric = await matricNumbers(this.supabase, rows[0]?.university_id, rows.map((row: any) => row.student_id));
 
     const totals = new Map<
       string,
       { studentId: string; sectionId: string; name: string; identifier: string; attended: number; total: number }
     >();
 
-    for (const row of data || []) {
+    for (const row of rows) {
       const key = `${row.course_section_id}:${row.student_id}`;
       const profile: any = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles;
       const entry = totals.get(key) || {
@@ -221,7 +225,7 @@ export class AttendanceService {
         sectionId: row.course_section_id,
         name:
           [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || profile?.email || 'Student',
-        identifier: profile?.student_id || profile?.email || '',
+        identifier: matric.get(row.student_id) || profile?.email || '',
         attended: 0,
         total: 0,
       };

@@ -3,8 +3,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { loginSchema, forgotPasswordSchema, resetPasswordSchema } from '@/lib/validation/auth';
-import { getRoleRedirectPath } from '@/lib/auth/redirects';
-import { normalizeRoleParam } from '@/lib/auth/roles';
+import { decideAfterSignIn } from '@/lib/auth/post-sign-in';
 import { getTenantContext } from '@/lib/tenant/context';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
@@ -29,61 +28,19 @@ export async function loginAction(formData: FormData) {
       return { error: getAuthErrorMessage(error) };
     }
 
-    let profile: { role: string | null; university_id: string | null } | null = null;
-    let profileError: unknown = null;
-
-    try {
-      // Fetch with the server-only admin client so first-login navigation does not
-      // depend on RLS seeing a just-issued auth cookie in the same server action.
-      const adminClient = createAdminClient();
-      const result = await adminClient
-        .from('profiles')
-        .select('role, university_id')
-        .eq('id', data.user.id)
-        .maybeSingle();
-      profile = result.data;
-      profileError = result.error;
-    } catch (error) {
-      profileError = error;
-    }
-
-    if (profileError) {
-      console.error('Admin profile fetch during login failed:', profileError);
-      const fallback = await supabase
-        .from('profiles')
-        .select('role, university_id')
-        .eq('id', data.user.id)
-        .maybeSingle();
-      profile = fallback.data;
-      profileError = fallback.error;
-    }
-
-    const role = normalizeRoleParam(profile?.role) || normalizeRoleParam(data.user.user_metadata?.role);
-
-    if (profileError && !role) {
-      console.error('Error fetching user profile during login:', profileError);
-      return { error: getAuthErrorMessage(profileError) };
-    }
-
-    // A school host only accepts accounts belonging to that school. The platform
-    // domain only accepts the platform operator.
+    // The admin client reads standing, so first-login navigation does not
+    // depend on RLS seeing a session cookie issued in this same action.
     const tenant = await getTenantContext();
-    if (role !== 'super_admin') {
-      if (tenant && profile && profile.university_id !== tenant.universityId) {
-        await supabase.auth.signOut();
-        return { error: 'This account belongs to a different school.' };
-      }
-      if (!tenant) {
-        await supabase.auth.signOut();
-        return { error: 'Sign in from your school web address instead of the platform site.' };
-      }
+    const outcome = await decideAfterSignIn(createAdminClient(), data.user.id, tenant?.universityId ?? null, {
+      invited: Boolean(data.user.user_metadata?.role),
+    });
+
+    if (outcome.kind === 'reject') {
+      await supabase.auth.signOut();
+      return { error: outcome.error };
     }
 
-    if (!role) {
-      return { success: true, redirectTo: '/onboarding/profile' };
-    }
-
-    return { success: true, redirectTo: getRoleRedirectPath(role) };
+    return { success: true, redirectTo: outcome.to };
   } catch (error) {
     console.error('Unexpected login action error:', error);
     return { error: getAuthErrorMessage(error) };
@@ -129,4 +86,33 @@ export async function resetPasswordAction(formData: FormData) {
   if (error) return { error: error.message };
   
   return { success: true, redirectTo: '/login?message=Password%20updated%20successfully' };
+}
+
+const OAUTH_PROVIDERS = ['google', 'azure'] as const;
+export type OAuthProvider = (typeof OAUTH_PROVIDERS)[number];
+
+/**
+ * Starts Google or Microsoft sign-in. The provider sends the person back to
+ * this same host, so a school's sign-in never detours through the platform
+ * domain, and /auth/continue then applies the same rules as password login.
+ */
+export async function oauthSignInAction(provider: string) {
+  if (!OAUTH_PROVIDERS.includes(provider as OAuthProvider)) {
+    return { error: 'That sign-in method is not available.' };
+  }
+
+  const supabase = await createClient();
+  const origin = await getEmailLinkOrigin();
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: provider as OAuthProvider,
+    options: {
+      redirectTo: `${origin}/auth/callback?next=/auth/continue`,
+      // Microsoft only returns an email address when asked for it.
+      scopes: provider === 'azure' ? 'email openid profile' : undefined,
+      queryParams: provider === 'google' ? { prompt: 'select_account' } : undefined,
+    },
+  });
+
+  if (error || !data?.url) return { error: getAuthErrorMessage(error) };
+  return { success: true, url: data.url };
 }

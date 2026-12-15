@@ -1,3 +1,4 @@
+import { matricNumbers } from '@/lib/auth/matric';
 import { GradebookService } from './gradebook.service';
 import { SupabaseClient } from '@supabase/supabase-js';
 
@@ -61,13 +62,19 @@ export class ExportService {
     const { data, error } = await this.supabase
       .from('attendance_records')
       .select(
-        'status,notes,record_date,attendance_sessions!inner(date,period,title,course_section_id),profiles!inner(first_name,last_name,email,student_id)',
+        'status,notes,record_date,student_id,university_id,attendance_sessions!inner(date,period,title,course_section_id),profiles!inner(first_name,last_name,email)',
       )
       .eq('attendance_sessions.course_section_id', courseSectionId);
 
     if (error) throw error;
 
     const one = (value: any) => (Array.isArray(value) ? value[0] : value);
+
+    const matric = await matricNumbers(
+      this.supabase,
+      data?.[0]?.university_id,
+      (data || []).map((row: any) => row.student_id),
+    );
 
     const rows = (data || [])
       .map((row: any) => {
@@ -79,7 +86,7 @@ export class ExportService {
           date: session?.date || row.record_date || '',
           period: session?.period ?? 1,
           title: session?.title || 'Attendance',
-          identifier: profile?.student_id || profile?.email || '',
+          identifier: matric.get(row.student_id) || profile?.email || '',
           name,
           status: row.status,
           notes: row.notes || '',

@@ -1,9 +1,23 @@
 import { AuthLayout } from "@/components/auth/AuthLayout"
 import { LoginForm } from "@/components/auth/LoginForm"
+import { enabledOAuthProviders } from "@/lib/auth/oauth-providers"
 import { getTenantBrand } from "@/lib/tenant/brand"
 
-export default async function LoginPage() {
+const KNOWN_ERRORS: Record<string, string> = {
+  auth_callback_failed: "That sign-in link has expired or was already used. Please sign in again.",
+}
+
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>
+}) {
   const brand = await getTenantBrand()
+  const { error } = await searchParams
+  // Only short, plain messages are echoed back; anything else reads generically.
+  const initialError = error
+    ? KNOWN_ERRORS[error] ?? (error.length <= 120 && /^[\w .,'-]+$/.test(error) ? error : "Sign-in did not complete. Please try again.")
+    : ""
 
   return (
     <AuthLayout
@@ -15,7 +29,7 @@ export default async function LoginPage() {
           : "Sign in to reach your courses, classes and results."
       }
     >
-      <LoginForm />
+      <LoginForm providers={enabledOAuthProviders()} initialError={initialError} />
     </AuthLayout>
   )
 }

@@ -289,3 +289,20 @@ compared.
 
 This is not part of `npm run verify`, which must run without a database.
 
+
+## Google and Microsoft sign-in
+
+1. Supabase → Authentication → Providers: enable **Google** (OAuth client from
+   Google Cloud Console) and/or **Azure** (an app registration in Microsoft
+   Entra, "Accounts in any organizational directory and personal Microsoft
+   accounts"). Both providers' redirect URI is
+   `https://<project>.supabase.co/auth/v1/callback`.
+2. Supabase → Authentication → URL Configuration: add
+   `https://*.<root domain>/auth/callback` and `https://<root domain>/auth/callback`
+   to the redirect allow-list.
+3. Set `NEXT_PUBLIC_OAUTH_PROVIDERS=google,azure` (either name alone is fine).
+
+Both providers end at `/auth/continue`, which applies the exact rules password
+login uses (`lib/auth/post-sign-in.ts`): a member goes to their role's home, an
+invitee finishes onboarding, a new account on a school host joins a class by
+code, and a new account on the platform host starts a free classroom.

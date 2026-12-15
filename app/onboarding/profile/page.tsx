@@ -16,14 +16,21 @@ export default async function ProfilePage() {
 
   const adminClient = createAdminClient()
 
-  const { data: profile } = await adminClient
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .maybeSingle()
+  // Standing lives on memberships since migration 045; a person who already
+  // holds one has nothing left to set up.
+  const [{ data: profile }, { data: membership }] = await Promise.all([
+    adminClient.from("profiles").select("id").eq("id", user.id).maybeSingle(),
+    adminClient
+      .from("memberships")
+      .select("role")
+      .eq("user_id", user.id)
+      .is("deleted_at", null)
+      .limit(1)
+      .maybeSingle(),
+  ])
 
-  if (profile?.role) {
-    redirect(getRoleRedirectPath(profile.role as any))
+  if (profile && membership?.role) {
+    redirect(getRoleRedirectPath(membership.role as any))
   }
 
   const assignedRole = normalizeRoleParam(user.user_metadata?.role)

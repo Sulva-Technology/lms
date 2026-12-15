@@ -29,8 +29,8 @@ export default async function AdminDashboardPage() {
   const universityId = session.universityId!;
 
   const [studentCount, lecturerCount, facultyCount, departmentCount, courseCount, semesterCount, recentEvents] = await Promise.all([
-    readOr(Promise.resolve(supabase.from("profiles").select("id", { count: "exact", head: true }).eq("university_id", universityId).eq("role", "student").then((result) => result.count || 0)), 0),
-    readOr(Promise.resolve(supabase.from("profiles").select("id", { count: "exact", head: true }).eq("university_id", universityId).eq("role", "lecturer").then((result) => result.count || 0)), 0),
+    readOr(Promise.resolve(supabase.from("memberships").select("user_id", { count: "exact", head: true }).eq("university_id", universityId).eq("role", "student").is("deleted_at", null).then((result) => result.count || 0)), 0),
+    readOr(Promise.resolve(supabase.from("memberships").select("user_id", { count: "exact", head: true }).eq("university_id", universityId).eq("role", "lecturer").is("deleted_at", null).then((result) => result.count || 0)), 0),
     readOr(Promise.resolve(supabase.from("faculties").select("id", { count: "exact", head: true }).eq("university_id", universityId).is("deleted_at", null).then((result) => result.count || 0)), 0),
     readOr(Promise.resolve(supabase.from("departments").select("id", { count: "exact", head: true }).eq("university_id", universityId).is("deleted_at", null).then((result) => result.count || 0)), 0),
     readOr(Promise.resolve(supabase.from("courses").select("id", { count: "exact", head: true }).eq("university_id", universityId).is("deleted_at", null).then((result) => result.count || 0)), 0),

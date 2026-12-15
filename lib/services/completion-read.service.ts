@@ -248,8 +248,8 @@ export class AdminReadService {
 
   async getReports(universityId: string) {
     const [students, lecturers, courses, files, registrations, attendance] = await Promise.all([
-      this.supabase.from("profiles").select("id", { count: "exact", head: true }).eq("university_id", universityId).eq("role", "student"),
-      this.supabase.from("profiles").select("id", { count: "exact", head: true }).eq("university_id", universityId).eq("role", "lecturer"),
+      this.supabase.from("memberships").select("user_id", { count: "exact", head: true }).eq("university_id", universityId).eq("role", "student").is("deleted_at", null),
+      this.supabase.from("memberships").select("user_id", { count: "exact", head: true }).eq("university_id", universityId).eq("role", "lecturer").is("deleted_at", null),
       this.supabase.from("courses").select("id", { count: "exact", head: true }).eq("university_id", universityId),
       this.supabase.from("files").select("file_size").eq("university_id", universityId),
       this.supabase.from("course_registrations").select("id,status").eq("university_id", universityId),
@@ -304,7 +304,7 @@ export class SuperadminService {
   async getOverview() {
     const [universities, users, plans, tickets] = await Promise.all([
       this.supabase.from("universities").select("id,name,status,created_at"),
-      this.supabase.from("profiles").select("id,role"),
+      this.supabase.from("profiles").select("id"),
       this.supabase.from("platform_plans").select("id,name,is_active"),
       this.supabase.from("support_tickets").select("id,status,priority"),
     ]);

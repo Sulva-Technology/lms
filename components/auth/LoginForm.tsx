@@ -6,12 +6,20 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { loginAction } from "@/app/actions/auth"
 import { Field, FormError, SubmitButton, TextInput } from "./fields"
+import { OAuthButtons } from "./OAuthButtons"
+import type { OAuthProviderOption } from "@/lib/auth/oauth-providers"
 
-export function LoginForm() {
+export function LoginForm({
+  providers = [],
+  initialError = "",
+}: {
+  providers?: OAuthProviderOption[]
+  initialError?: string
+}) {
   const router = useRouter()
   const [isLoading, setIsLoading] = React.useState(false)
   const [showPassword, setShowPassword] = React.useState(false)
-  const [error, setError] = React.useState("")
+  const [error, setError] = React.useState(initialError)
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -46,6 +54,8 @@ export function LoginForm() {
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
       <FormError>{error}</FormError>
+
+      <OAuthButtons providers={providers} onError={setError} />
 
       <Field label="Email" htmlFor="email">
         <TextInput
