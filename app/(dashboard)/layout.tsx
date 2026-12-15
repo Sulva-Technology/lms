@@ -6,6 +6,7 @@ import { toDisplayName } from '@/lib/auth/roles';
 import { createClient } from '@/lib/supabase/server';
 import { getTenantVocabulary } from '@/lib/ui/tenant-vocabulary';
 import { getTenantMode } from '@/lib/tenant/mode';
+import { PwaRegistrar } from '@/components/pwa/PwaRegistrar';
 
 // Everything under the shell is signed-in, school-private data. Nothing here
 // should ever reach a search index, whatever a stray public link says.
@@ -60,5 +61,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
     university,
   };
 
-  return <AppShell user={user}>{children}</AppShell>;
+  return (
+    <>
+      <AppShell user={user}>{children}</AppShell>
+      <PwaRegistrar userId={session.user.id} appName={university?.name || 'Sulva LMS'} />
+    </>
+  );
 }

@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { STORAGE_BUCKETS } from "@/lib/storage/paths";
 import { ArrowLeft, PlayCircle } from "lucide-react";
 import Link from "next/link";
+import { SaveOfflineButton } from "@/components/pwa/SaveOfflineButton";
 
 export default async function LessonPage({ params }: { params: Promise<{ courseId: string; lessonId: string }> }) {
   const { courseId, lessonId } = await params;
@@ -54,6 +55,16 @@ export default async function LessonPage({ params }: { params: Promise<{ courseI
         <p className="mb-2 text-sm font-semibold text-primary">{courseModule?.title || "Lesson"}</p>
         <h1 className="font-outfit text-3xl font-semibold tracking-tight text-ink">{lesson.title}</h1>
         <p className="mt-2 text-ink-muted">{lesson.resource_type || "Learning"} module</p>
+        {enrollment && lesson.is_published && (
+          <div className="mt-4">
+            <SaveOfflineButton
+              url={`/student/courses/${courseId}/lessons/${lessonId}`}
+              title={lesson.title}
+              course={courseModule?.title || "Lesson"}
+              owner={session.user.id}
+            />
+          </div>
+        )}
       </div>
       {!enrollment ? (
         <EmptyState title="Lesson unavailable" description="You need an active enrollment to view this lesson." />

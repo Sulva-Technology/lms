@@ -3,6 +3,7 @@
 import { useTransition } from "react"
 import { LogOut, Loader2 } from "lucide-react"
 import { logoutAction } from "@/app/actions/auth"
+import { clearOfflineData } from "@/lib/pwa/offline-store"
 import { cn } from "@/lib/utils"
 
 interface LogoutButtonProps {
@@ -17,6 +18,8 @@ export function LogoutButton({ collapsed = false, className }: LogoutButtonProps
     <button
       type="button"
       onClick={() => startTransition(async () => {
+        // Saved lessons are this person's; on a shared phone they go with them.
+        await clearOfflineData().catch(() => undefined)
         await logoutAction()
       })}
       disabled={pending}

@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Inter, Outfit } from 'next/font/google';
 import { AuthHashBridge } from '@/components/auth/AuthHashBridge';
 import { MotionProvider } from '@/components/layout/MotionProvider';
@@ -8,6 +8,7 @@ import { getTenantContext } from '@/lib/tenant/context';
 import { getTenantProfile } from '@/lib/tenant/profile';
 import { platformMetadata, tenantMetadata } from '@/lib/tenant/seo';
 import { tenantOrigin } from '@/lib/tenant/url';
+import { safeColor } from '@/lib/pwa/manifest';
 import { parseThemeChoice, THEME_COOKIE } from '@/lib/ui/theme';
 import { cookies } from 'next/headers';
 import './globals.css';
@@ -23,12 +24,24 @@ const outfit = Outfit({ subsets: ['latin'], variable: '--font-outfit' });
  */
 export async function generateMetadata(): Promise<Metadata> {
   const tenant = await getTenantContext();
-  if (!tenant) return platformMetadata(env.NEXT_PUBLIC_APP_URL);
+  const profile = tenant ? await getTenantProfile(tenant.universityId) : null;
+  const base = profile
+    ? tenantMetadata(profile, tenantOrigin(profile.subdomain, env.NEXT_PUBLIC_ROOT_DOMAIN))
+    : platformMetadata(env.NEXT_PUBLIC_APP_URL);
 
-  const profile = await getTenantProfile(tenant.universityId);
-  if (!profile) return platformMetadata(env.NEXT_PUBLIC_APP_URL);
+  // Installable: each school's host serves its own manifest and icon.
+  return {
+    ...base,
+    manifest: '/app.webmanifest',
+    appleWebApp: { capable: true, title: profile?.name || 'Sulva LMS', statusBarStyle: 'default' },
+    // A school's own logo wins; otherwise the generated initials icon.
+    icons: { apple: '/pwa-icon/180', ...(typeof base.icons === 'object' && base.icons && !Array.isArray(base.icons) ? base.icons : {}) },
+  };
+}
 
-  return tenantMetadata(profile, tenantOrigin(profile.subdomain, env.NEXT_PUBLIC_ROOT_DOMAIN));
+export async function generateViewport(): Promise<Viewport> {
+  const tenant = await getTenantContext();
+  return { themeColor: safeColor(tenant?.primaryColor), width: 'device-width', initialScale: 1 };
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

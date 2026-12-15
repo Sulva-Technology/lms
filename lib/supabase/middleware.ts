@@ -24,6 +24,11 @@ const PUBLIC_PREFIXES = [
   '/certificates',
   '/school-not-found',
   '/school-unavailable',
+  // Install and offline plumbing: the browser fetches these without a session.
+  '/app.webmanifest',
+  '/sw.js',
+  '/pwa-icon/',
+  '/launch',
 ]
 
 const isPublicPath = (pathname: string) =>

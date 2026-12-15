@@ -23,6 +23,7 @@ import {
   Megaphone,
   ShieldCheck,
   ListTodo,
+  WifiOff,
   ClipboardX,
 } from "lucide-react"
 import { NavSection, Role, NavItem } from "@/types/navigation"
@@ -38,6 +39,7 @@ export const navigationConfig: NavSection[] = [
       { id: "s-courses", label: "My Courses", href: "/student/courses", icon: BookOpen, role: ["student"] },
       { id: "s-reg", label: "Course Registration", href: "/student/registration", icon: FileCheck2, role: ["student"] },
       { id: "s-live", label: "Live Classes", href: "/student/live-classes", icon: Video, role: ["student"] },
+      { id: "s-saved", label: "Offline lessons", href: "/student/saved", icon: WifiOff, role: ["student"] },
       { id: "s-assign", label: "Assignments", href: "/student/assignments", icon: FileText, role: ["student"] },
       { id: "s-quiz", label: "Quizzes", href: "/student/quizzes", icon: Target, role: ["student"] },
       { id: "s-grades", label: "Grades", href: "/student/grades", icon: Award, role: ["student"] },
