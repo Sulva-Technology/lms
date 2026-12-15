@@ -14,6 +14,7 @@ const PUBLIC_PREFIXES = [
   '/reset-password',
   '/auth/callback',
   '/auth/continue',
+  '/start/',
   '/invite',
   '/verify',
   '/design-system',

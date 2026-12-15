@@ -2,7 +2,7 @@ import { AuthLayout } from "@/components/auth/AuthLayout"
 import { LoginForm } from "@/components/auth/LoginForm"
 import { enabledOAuthProviders } from "@/lib/auth/oauth-providers"
 import { getTenantBrand } from "@/lib/tenant/brand"
-import { safeJoinPath } from "@/lib/auth/post-sign-in"
+import { safeResumePath } from "@/lib/auth/post-sign-in"
 
 const KNOWN_ERRORS: Record<string, string> = {
   "wrong-school": "This account is not a member of this school.",
@@ -16,7 +16,7 @@ export default async function LoginPage({
 }) {
   const brand = await getTenantBrand()
   const { error, redirectTo } = await searchParams
-  const continueTo = safeJoinPath(redirectTo) ?? undefined
+  const continueTo = safeResumePath(redirectTo) ?? undefined
   // Only short, plain messages are echoed back; anything else reads generically.
   const initialError = error
     ? KNOWN_ERRORS[error] ?? (error.length <= 120 && /^[\w .,'-]+$/.test(error) ? error : "Sign-in did not complete. Please try again.")

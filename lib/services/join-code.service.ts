@@ -103,6 +103,7 @@ export class JoinCodeService {
     }
 
     if (!membership) {
+      await this.requireSeatAtOrganisation(preview.universityId);
       await this.ensureProfile(input);
       await addMembership(this.admin, { userId, universityId: preview.universityId, role: 'student' });
     }
@@ -130,6 +131,31 @@ export class JoinCodeService {
     if (enrollError) throw new Error(enrollError.message);
 
     return { ...preview, alreadyEnrolled: false };
+  }
+
+  /**
+   * A plan's student limit (150 on a free classroom) counts people, not
+   * enrolments, so it is checked only when someone new arrives.
+   */
+  private async requireSeatAtOrganisation(universityId: string) {
+    const { data: subscription } = await this.admin
+      .from('university_plan_subscriptions')
+      .select('platform_plans(max_students)')
+      .eq('university_id', universityId)
+      .maybeSingle();
+    const max = one<any>(subscription?.platform_plans)?.max_students;
+    if (!max) return;
+
+    const { count, error } = await this.admin
+      .from('memberships')
+      .select('user_id', { count: 'exact', head: true })
+      .eq('university_id', universityId)
+      .eq('role', 'student')
+      .is('deleted_at', null);
+    if (error) throw new Error(error.message);
+    if ((count || 0) >= max) {
+      throw new JoinError(`This classroom has reached its ${max}-student limit. Ask your teacher to upgrade the plan.`);
+    }
   }
 
   private async requireRoom(sectionId: string) {

@@ -5,6 +5,7 @@
 #
 #   PGURL=postgres://postgres:postgres@localhost:5432/postgres npm run check:policies
 set -euo pipefail
+export PGOPTIONS="${PGOPTIONS:---client-min-messages=warning}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PGURL="${PGURL:-postgres://postgres@localhost:5432/postgres}"
 DB="${REPLAY_DB:-sulva_replay}"

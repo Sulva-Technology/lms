@@ -34,7 +34,8 @@ export async function decideAfterSignIn(
 
   // Someone who opened a class link before signing in goes back to it. Joining
   // is how they gain standing here, so not having any yet is no reason to stop.
-  const joinPath = safeJoinPath(options.continueTo);
+  const resume = safeResumePath(options.continueTo);
+  const joinPath = resume?.startsWith('/join') ? resume : null;
 
   if (tenantId) {
     if (joinPath) return { kind: 'redirect', to: joinPath };
@@ -48,6 +49,7 @@ export async function decideAfterSignIn(
   }
 
   if (platformAdmin) return { kind: 'redirect', to: getRoleRedirectPath('super_admin') };
+  if (resume === '/start/classroom') return { kind: 'redirect', to: resume };
 
   const { data: anyMembership } = await client
     .from('memberships')
@@ -62,8 +64,12 @@ export async function decideAfterSignIn(
   return { kind: 'reject', error: 'Sign in from your school web address instead of the platform site.' };
 }
 
-/** Only a join page may be resumed after sign-in; anything else is ignored. */
-export function safeJoinPath(value: string | null | undefined): string | null {
+/**
+ * Only joining a class and starting a classroom may be resumed after sign-in;
+ * anything else is ignored, so a crafted link cannot steer someone elsewhere.
+ */
+export function safeResumePath(value: string | null | undefined): string | null {
   if (!value) return null;
+  if (value === '/start/classroom') return value;
   return /^\/join(\/[A-Za-z0-9-]{1,20})?$/.test(value) ? value : null;
 }

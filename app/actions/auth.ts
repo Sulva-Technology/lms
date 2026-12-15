@@ -3,7 +3,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { loginSchema, forgotPasswordSchema, resetPasswordSchema } from '@/lib/validation/auth';
-import { decideAfterSignIn, safeJoinPath } from '@/lib/auth/post-sign-in';
+import { decideAfterSignIn, safeResumePath } from '@/lib/auth/post-sign-in';
 import { getTenantContext } from '@/lib/tenant/context';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
@@ -104,7 +104,7 @@ export async function oauthSignInAction(provider: string, continueTo?: string | 
 
   const supabase = await createClient();
   const origin = await getEmailLinkOrigin();
-  const resume = safeJoinPath(continueTo);
+  const resume = safeResumePath(continueTo);
   const next = resume ? `/auth/continue?to=${encodeURIComponent(resume)}` : '/auth/continue';
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: provider as OAuthProvider,

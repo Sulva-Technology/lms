@@ -22,7 +22,7 @@ const DEFAULTS = {
   description:
     "Registration, live classes, grading and administration in one system your institution actually owns — on your own domain, in your own colours.",
   primaryAction: { href: "/onboarding", label: "Start your school" },
-  secondaryAction: { href: "#how", label: "See how it works" },
+  secondaryAction: { href: "/start/classroom", label: "Free classroom for teachers" },
   assurances: ["Own subdomain", "Tenant-isolated records", "Live classes built in"],
 }
 

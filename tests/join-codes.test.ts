@@ -7,7 +7,7 @@ import {
   JoinError,
   normalizeJoinCode,
 } from '@/lib/services/join-code.service';
-import { safeJoinPath } from '@/lib/auth/post-sign-in';
+import { safeResumePath } from '@/lib/auth/post-sign-in';
 
 const SCHOOL = 'uni-school';
 const OTHER = 'uni-other';
@@ -113,6 +113,16 @@ describe('JoinCodeService.join', () => {
     expect(stub.inserted.course_enrollments).toBeUndefined();
   });
 
+  it('stops a new student when the plan is full', async () => {
+    const stub = world({
+      university_plan_subscriptions: [{ university_id: SCHOOL, platform_plans: { max_students: 1 } }],
+      memberships: [{ user_id: 'someone', university_id: SCHOOL, role: 'student', deleted_at: null }],
+    });
+    await expect(new JoinCodeService(stub.client).join({ code: 'ABC2DEF', tenantId: SCHOOL, user: ada })).rejects.toThrow(
+      '1-student limit',
+    );
+  });
+
   it('stops at capacity', async () => {
     const stub = world({
       course_sections: [
@@ -126,12 +136,12 @@ describe('JoinCodeService.join', () => {
   });
 });
 
-describe('safeJoinPath', () => {
+describe('safeResumePath', () => {
   it('resumes only join pages', () => {
-    expect(safeJoinPath('/join')).toBe('/join');
-    expect(safeJoinPath('/join/ABC-2DEF')).toBe('/join/ABC-2DEF');
-    expect(safeJoinPath('/admin')).toBeNull();
-    expect(safeJoinPath('//evil.example/join')).toBeNull();
-    expect(safeJoinPath('/join/../admin')).toBeNull();
+    expect(safeResumePath('/join')).toBe('/join');
+    expect(safeResumePath('/join/ABC-2DEF')).toBe('/join/ABC-2DEF');
+    expect(safeResumePath('/admin')).toBeNull();
+    expect(safeResumePath('//evil.example/join')).toBeNull();
+    expect(safeResumePath('/join/../admin')).toBeNull();
   });
 });
