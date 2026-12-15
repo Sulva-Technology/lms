@@ -65,7 +65,7 @@ export function OAuthButtons({
           whileTap={{ scale: 0.98 }}
           disabled={pending !== null}
           onClick={() => start(provider.id)}
-          className="flex min-h-12 w-full items-center justify-center gap-3 rounded-control border border-line bg-surface px-4 text-sm font-semibold text-ink shadow-sm transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-60"
+          className="flex min-h-12 w-full items-center justify-center gap-3 rounded-xl border border-line bg-surface px-4 text-sm font-semibold text-ink shadow-sm transition-colors hover:bg-canvas-sunken focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {pending === provider.id ? <Loader2 size={18} className="animate-spin" aria-hidden /> : <ProviderMark id={provider.id} />}
           {provider.label}

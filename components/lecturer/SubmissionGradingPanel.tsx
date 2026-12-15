@@ -1,13 +1,15 @@
 "use client";
 
 import * as React from "react";
-import { Loader2, Save } from "lucide-react";
+import { Check, Loader2, Save } from "lucide-react";
+import { motion } from "motion/react";
 import { gradeSubmissionAction } from "@/app/actions/grades";
 import { DataTable } from "@/components/ui/data-table";
 import { Drawer } from "@/components/ui/drawer";
 import { FileList } from "@/components/ui/file-list";
 import { STORAGE_BUCKETS } from "@/lib/storage/paths";
 import type { UploadedFile } from "@/components/ui/file-uploader";
+import { scoreRubric, type Rubric, type RubricScores } from "@/lib/assessment/rubric";
 
 export type SubmissionRow = {
   id: string;
@@ -18,6 +20,7 @@ export type SubmissionRow = {
   status: string;
   score: number | null;
   feedback: string | null;
+  rubric_scores?: RubricScores | null;
   is_late: boolean;
   submitted_at: string | null;
 };
@@ -26,13 +29,16 @@ export function SubmissionGradingPanel({
   assignment,
   submissions,
 }: {
-  assignment: { id: string; title: string; totalPoints: number };
+  assignment: { id: string; title: string; totalPoints: number; rubric?: Rubric | null };
   submissions: SubmissionRow[];
 }) {
   const [rows, setRows] = React.useState(submissions);
   const [active, setActive] = React.useState<SubmissionRow | null>(null);
   const [score, setScore] = React.useState("");
   const [feedback, setFeedback] = React.useState("");
+  const [picks, setPicks] = React.useState<RubricScores>({});
+  const rubric = assignment.rubric ?? null;
+  const tally = React.useMemo(() => (rubric ? scoreRubric(rubric, picks) : null), [rubric, picks]);
   const [error, setError] = React.useState("");
   const [message, setMessage] = React.useState("");
   const [pending, startTransition] = React.useTransition();
@@ -41,15 +47,20 @@ export function SubmissionGradingPanel({
     setActive(row);
     setScore(row.score != null ? String(row.score) : "");
     setFeedback(row.feedback || "");
+    setPicks(row.rubric_scores ?? {});
     setError("");
     setMessage("");
   }
 
   function save() {
     if (!active) return;
-    const numericScore = Number(score);
+    if (tally && !tally.complete) {
+      setError("Pick a level for every criterion before saving.");
+      return;
+    }
+    const numericScore = tally ? tally.score : Number(score);
 
-    if (score.trim() === "" || !Number.isFinite(numericScore) || numericScore < 0 || numericScore > assignment.totalPoints) {
+    if (!tally && score.trim() === "" || !Number.isFinite(numericScore) || numericScore < 0 || numericScore > assignment.totalPoints) {
       setError(`Score must be a number between 0 and ${assignment.totalPoints}.`);
       return;
     }
@@ -58,14 +69,20 @@ export function SubmissionGradingPanel({
     const target = active;
 
     startTransition(async () => {
-      const result = await gradeSubmissionAction(target.id, { score: numericScore, feedback });
+      const result = await gradeSubmissionAction(target.id, {
+        score: numericScore,
+        feedback,
+        ...(tally && { rubricScores: picks }),
+      });
       if (!result.success) {
         setError(result.error || "Could not save the grade.");
         return;
       }
       setRows((current) =>
         current.map((row) =>
-          row.id === target.id ? { ...row, score: numericScore, feedback, status: "graded" } : row,
+          row.id === target.id
+            ? { ...row, score: result.submission?.score ?? numericScore, feedback, rubric_scores: tally ? picks : row.rubric_scores, status: "graded" }
+            : row,
         ),
       );
       setMessage(`Saved grade for ${target.student_name}.`);
@@ -150,6 +167,53 @@ export function SubmissionGradingPanel({
               </div>
             </div>
 
+            {rubric && tally ? (
+              <fieldset className="grid gap-3">
+                <legend className="flex w-full items-center justify-between text-xs font-semibold uppercase tracking-wide text-ink-subtle">
+                  Rubric
+                  <span className="rounded-pill bg-primary-soft px-3 py-1 text-sm normal-case tracking-normal text-primary" aria-live="polite">
+                    {tally.score} / {tally.max}
+                  </span>
+                </legend>
+                {rubric.map((criterion) => (
+                  <div key={criterion.id} className="rounded-2xl border border-line bg-surface p-3">
+                    <p className="text-sm font-semibold text-ink">{criterion.title}</p>
+                    {criterion.description && <p className="text-xs text-ink-muted">{criterion.description}</p>}
+                    <div role="radiogroup" aria-label={criterion.title} className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                      {criterion.levels.map((level) => {
+                        const chosen = picks[criterion.id] === level.id;
+                        return (
+                          <motion.button
+                            key={level.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={chosen}
+                            whileTap={{ scale: 0.97 }}
+                            onClick={() => setPicks((current) => ({ ...current, [criterion.id]: level.id }))}
+                            className={`relative rounded-xl border px-3 py-2 text-left text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                              chosen
+                                ? "border-primary bg-primary-soft text-primary"
+                                : "border-line bg-canvas-sunken text-ink hover:border-line-strong"
+                            }`}
+                          >
+                            <span className="block font-semibold">{level.label}</span>
+                            <span className="text-xs opacity-80">{level.points} pts</span>
+                            {chosen && (
+                              <motion.span
+                                layoutId={`rubric-pick-${criterion.id}`}
+                                className="absolute right-2 top-2 rounded-full bg-primary p-0.5 text-primary-contrast"
+                              >
+                                <Check size={11} aria-hidden />
+                              </motion.span>
+                            )}
+                          </motion.button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </fieldset>
+            ) : (
             <label className="grid gap-2 text-sm font-medium text-ink-muted">
               Score (max {assignment.totalPoints})
               <input
@@ -161,6 +225,7 @@ export function SubmissionGradingPanel({
                 className="rounded-xl border border-line bg-surface px-4 py-3 text-sm text-ink outline-none focus:border-primary"
               />
             </label>
+            )}
 
             <label className="grid gap-2 text-sm font-medium text-ink-muted">
               Feedback

@@ -5,6 +5,7 @@ CREATE OR REPLACE FUNCTION pg_temp.act_as(uid UUID) RETURNS VOID AS $$
 BEGIN
   IF uid IS NULL THEN
     PERFORM set_config('request.jwt.claim.sub', '', false);
+    PERFORM set_config('request.jwt.claim.role', '', false);
     EXECUTE 'RESET ROLE';
   ELSE
     PERFORM set_config('request.jwt.claim.sub', uid::text, false);

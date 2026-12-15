@@ -85,7 +85,7 @@ export default async function PeoplePage() {
               header: "Outstanding",
               cell: (p) =>
                 p.overdue > 0 ? (
-                  <span className="text-warning">
+                  <span className="text-warn">
                     {p.outstanding} ({p.overdue} overdue)
                   </span>
                 ) : (

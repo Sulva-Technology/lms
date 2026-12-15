@@ -128,7 +128,7 @@ export function CommentThread({
                     >
                       {initials(comment.authorName)}
                     </span>
-                    <div className="min-w-0 flex-1 rounded-card bg-surface-muted px-3 py-2">
+                    <div className="min-w-0 flex-1 rounded-card bg-canvas-sunken px-3 py-2">
                       <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
                         <span className="font-semibold text-ink">{comment.mine ? "You" : comment.authorName}</span>
                         <time className="text-xs text-ink-subtle" dateTime={comment.createdAt}>
@@ -166,14 +166,14 @@ export function CommentThread({
                 rows={1}
                 maxLength={4000}
                 placeholder={isPrivate ? "Write a private message…" : "Add a class comment…"}
-                className="min-h-11 flex-1 resize-y rounded-control border border-line bg-surface px-3 py-2.5 text-sm text-ink placeholder:text-ink-subtle focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                className="min-h-11 flex-1 resize-y rounded-xl border border-line bg-surface px-3 py-2.5 text-sm text-ink placeholder:text-ink-subtle focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               />
               <motion.button
                 type="submit"
                 whileTap={{ scale: 0.92 }}
                 disabled={sending || !draft.trim()}
                 aria-label="Send"
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control bg-primary text-primary-contrast transition-colors hover:bg-primary-hover disabled:opacity-40"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-contrast transition-colors hover:bg-primary-hover disabled:opacity-40"
               >
                 {sending ? <Loader2 size={17} className="animate-spin" /> : <Send size={17} />}
               </motion.button>

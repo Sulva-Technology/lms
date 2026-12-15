@@ -1,12 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { CheckCircle2, Clock3, Eye, FileQuestion, Loader2, Plus, Send, Sparkles, XCircle } from "lucide-react";
 import { Drawer } from "@/components/ui/drawer";
 import { EmptyState } from "@/components/ui/empty-state";
-import { deleteQuizQuestionAction, publishQuizAction, upsertQuizAction, upsertQuizQuestionAction } from "@/app/actions/quizzes";
+import { deleteQuizQuestionAction, publishQuizAction, upsertQuizAction } from "@/app/actions/quizzes";
+import { QuizQuestionEditor } from "@/components/lecturer/QuizQuestionEditor";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 interface LecturerQuizManagerProps {
   sections: Array<{ id: string; label: string; courseCode: string; courseTitle: string }>;
@@ -21,6 +23,7 @@ export function LecturerQuizManager({ sections, quizzes, stats }: LecturerQuizMa
   const [drawer, setDrawer] = React.useState<"quiz" | "question" | null>(null);
   const [activeQuiz, setActiveQuiz] = React.useState<any>(null);
   const [message, setMessage] = React.useState("");
+  const [notice, setNotice] = React.useState("");
   const [pending, setPending] = React.useState(false);
   const router = useRouter();
 
@@ -51,30 +54,6 @@ export function LecturerQuizManager({ sections, quizzes, stats }: LecturerQuizMa
     setActiveQuiz(null);
   }
 
-  async function submitQuestion(formData: FormData) {
-    if (!activeQuiz) return;
-    setPending(true);
-    setMessage("");
-    const options = [0, 1, 2, 3].map((index) => ({
-      optionText: String(formData.get(`option-${index}`) || ""),
-      isCorrect: String(formData.get("correct")) === String(index),
-    })).filter((option) => option.optionText.trim().length > 0);
-    const result = await upsertQuizQuestionAction({
-      quizId: activeQuiz.id,
-      questionText: String(formData.get("questionText")),
-      questionType: "multiple_choice",
-      points: Number(formData.get("points") || 1),
-      orderIndex: activeQuiz.questionCount || 0,
-      options,
-    });
-    setPending(false);
-    if (result?.error) {
-      setMessage(result.error);
-      return;
-    }
-    setDrawer(null);
-  }
-
   async function togglePublish(quiz: any) {
     setPending(true);
     await publishQuizAction({ quizId: quiz.id, isPublished: !quiz.is_published });
@@ -97,6 +76,19 @@ export function LecturerQuizManager({ sections, quizzes, stats }: LecturerQuizMa
 
   return (
     <div className="space-y-8">
+      <AnimatePresence>
+        {notice ? (
+          <motion.p
+            role="status"
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            className="flex items-center gap-2 rounded-xl border border-success/25 bg-success/[0.07] px-4 py-3 text-sm font-medium text-success"
+          >
+            <CheckCircle2 size={16} aria-hidden /> {notice}
+          </motion.p>
+        ) : null}
+      </AnimatePresence>
       <div className="grid gap-4 md:grid-cols-4">
         {[
           ["Total quizzes", stats.total, FileQuestion, "text-primary"],
@@ -203,6 +195,17 @@ export function LecturerQuizManager({ sections, quizzes, stats }: LecturerQuizMa
                 <button onClick={() => { setActiveQuiz(quiz); setDrawer("quiz"); }} className="rounded-xl border border-line bg-status-soft px-4 py-2 text-sm text-ink transition hover:bg-ink/[0.06]">
                   Edit quiz
                 </button>
+                <Link
+                  href={`/lecturer/quizzes/${quiz.id}/review`}
+                  className="relative rounded-xl border border-line bg-status-soft px-4 py-2 text-sm text-ink transition hover:bg-ink/[0.06]"
+                >
+                  Review
+                  {quiz.reviewCount > 0 ? (
+                    <span className="ml-2 rounded-full bg-warn px-2 py-0.5 text-xs font-bold text-ink" aria-label={`${quiz.reviewCount} waiting`}>
+                      {quiz.reviewCount}
+                    </span>
+                  ) : null}
+                </Link>
                 <button onClick={() => { setActiveQuiz(quiz); setDrawer("question"); }} className="rounded-xl border border-line bg-status-soft px-4 py-2 text-sm text-ink transition hover:bg-ink/[0.06]">
                   Add question
                 </button>
@@ -243,23 +246,18 @@ export function LecturerQuizManager({ sections, quizzes, stats }: LecturerQuizMa
       </Drawer>
 
       <Drawer isOpen={drawer === "question"} onClose={() => setDrawer(null)} title="Add question" className="max-w-xl">
-        <form action={submitQuestion} className="grid gap-4">
-          <label className="grid gap-2 text-sm text-ink-muted">Question<textarea name="questionText" rows={4} className={inputClass} /></label>
-          <label className="grid gap-2 text-sm text-ink-muted">Points<input name="points" type="number" defaultValue={1} className={inputClass} /></label>
-          {[0, 1, 2, 3].map((index) => (
-            <label key={index} className="grid gap-2 text-sm text-ink-muted">
-              Option {index + 1}
-              <span className="flex gap-2">
-                <input name={`option-${index}`} className={`${inputClass} w-full`} />
-                <input type="radio" name="correct" value={index} defaultChecked={index === 0} className="accent-primary" aria-label={`Mark option ${index + 1} correct`} />
-              </span>
-            </label>
-          ))}
-          {message && <p className="rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-danger">{message}</p>}
-          <button className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-primary-contrast hover:bg-primary-hover">
-            {pending ? <Loader2 size={17} className="animate-spin" /> : <Plus size={17} />} Save question
-          </button>
-        </form>
+        {activeQuiz ? (
+          <QuizQuestionEditor
+            quizId={activeQuiz.id}
+            nextIndex={activeQuiz.questionCount || 0}
+            onDone={(text) => {
+              setDrawer(null);
+              setNotice(text);
+              window.setTimeout(() => setNotice(""), 4000);
+              router.refresh();
+            }}
+          />
+        ) : null}
       </Drawer>
     </div>
   );

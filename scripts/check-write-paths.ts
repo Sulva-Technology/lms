@@ -265,7 +265,8 @@ async function main() {
         points: 10,
         order_index: 0,
       })
-      .select()
+      // Answer-key columns are not selectable through the API (migration 049).
+      .select('id')
       .single(),
   );
 
@@ -284,11 +285,17 @@ async function main() {
         option_text: 'An answer',
         is_correct: true,
       })
-      .select()
+      .select('id')
       .single(),
   );
 
-  await expectOk('student submits a quiz attempt', () =>
+  await expectDenied('student cannot read a quiz answer key', () =>
+    student.client.from('quiz_options').select('is_correct').limit(1),
+  );
+
+  // Attempts are scored and written by the server (migration 049); a student
+  // writing their own scored attempt is exactly the hole that closed.
+  await expectDenied('student cannot write their own scored attempt', () =>
     student.client
       .from('quiz_attempts')
       .insert({

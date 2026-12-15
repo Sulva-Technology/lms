@@ -22,11 +22,11 @@ export type PersonRow = {
 };
 
 const TONE: Record<string, string> = {
-  overdue: "bg-warning/10 text-warning",
+  overdue: "bg-warn/10 text-warn",
   due_soon: "bg-primary/10 text-primary",
   completed: "bg-success/10 text-success",
-  cancelled: "bg-surface-muted text-ink-muted",
-  assigned: "bg-surface-muted text-ink-muted",
+  cancelled: "bg-canvas-sunken text-ink-muted",
+  assigned: "bg-canvas-sunken text-ink-muted",
 };
 
 const WORDING: Record<string, string> = {
@@ -102,7 +102,7 @@ export function TrainingPeoplePanel({ people }: { people: PersonRow[] }) {
             return (
               <li
                 key={person.studentId}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface-muted p-4"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-canvas-sunken p-4"
               >
                 <div>
                   <p className="text-sm font-medium text-ink">{person.name}</p>

@@ -86,7 +86,7 @@ export function TrainingBuilder({ learners, teams }: { learners: Option[]; teams
         </div>
 
         {material.map((item, index) => (
-          <div key={item.key} className="grid gap-3 rounded-2xl border border-line bg-surface-muted p-4">
+          <div key={item.key} className="grid gap-3 rounded-2xl border border-line bg-canvas-sunken p-4">
             <div className="flex items-center justify-between gap-3">
               <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Step {index + 1}</span>
               {material.length > 1 ? (
@@ -154,7 +154,7 @@ export function TrainingBuilder({ learners, teams }: { learners: Option[]; teams
         <button
           type="button"
           onClick={() => setMaterial((rows) => [...rows, { key: nextKey++, title: "", kind: "written", body: "" }])}
-          className="inline-flex w-fit items-center gap-2 rounded-xl border border-line px-4 py-2.5 text-sm font-semibold text-ink hover:bg-surface-muted"
+          className="inline-flex w-fit items-center gap-2 rounded-xl border border-line px-4 py-2.5 text-sm font-semibold text-ink hover:bg-canvas-sunken"
         >
           <Plus size={15} /> Add another step
         </button>
@@ -175,7 +175,7 @@ export function TrainingBuilder({ learners, teams }: { learners: Option[]; teams
                   className={
                     teamIds.includes(team.id)
                       ? "rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-contrast"
-                      : "rounded-lg bg-surface-muted px-3 py-2 text-xs font-semibold text-ink-muted hover:text-ink"
+                      : "rounded-lg bg-canvas-sunken px-3 py-2 text-xs font-semibold text-ink-muted hover:text-ink"
                   }
                 >
                   {team.label}

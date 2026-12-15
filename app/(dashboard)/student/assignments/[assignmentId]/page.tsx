@@ -8,6 +8,8 @@ import Link from "next/link";
 import { CommentThread } from "@/components/comments/CommentThread";
 import { CommentService } from "@/lib/services/comment.service";
 import { readOr } from "@/lib/safe-read";
+import { RubricCard } from "@/components/assessment/RubricCard";
+import { parseRubric } from "@/lib/assessment/rubric";
 
 export default async function AssignmentDetailPage({
   params,
@@ -21,7 +23,7 @@ export default async function AssignmentDetailPage({
   const { data: assignment } = await supabase
     .from("assignments")
     .select(
-      "id,title,description,due_date,total_points,allow_late_submissions,max_resubmissions,is_published,course_section_id,course_sections(id,name,courses(code,title))",
+      "id,title,description,due_date,total_points,allow_late_submissions,max_resubmissions,is_published,rubric,course_section_id,course_sections(id,name,courses(code,title))",
     )
     .eq("id", assignmentId)
     .maybeSingle();
@@ -44,11 +46,13 @@ export default async function AssignmentDetailPage({
   const { data: submission } = assignment
     ? await supabase
         .from("assignment_submissions")
-        .select("id,content,file_metadata,status,score,feedback,is_late,attempt_count,submitted_at")
+        .select("id,content,file_metadata,status,score,feedback,rubric_scores,is_late,attempt_count,submitted_at")
         .eq("assignment_id", assignmentId)
         .eq("student_id", session.user.id)
         .maybeSingle()
     : { data: null };
+
+  const rubric = parseRubric(assignment?.rubric);
 
   const privateThread = assignment && enrollment
     ? await readOr(new CommentService(supabase).privateThread(assignmentId, session.user.id, session.user.id), [])
@@ -97,6 +101,11 @@ export default async function AssignmentDetailPage({
           isPastDue={isPastDue}
         />
       )}
+      {assignment?.is_published && enrollment && rubric ? (
+        <div className="mt-6">
+          <RubricCard rubric={rubric} scores={submission?.status === "graded" ? (submission as any).rubric_scores : null} />
+        </div>
+      ) : null}
       {assignment?.is_published && enrollment ? (
         <div className="panel mt-6 rounded-card p-6">
           <CommentThread

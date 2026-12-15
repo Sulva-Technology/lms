@@ -8,6 +8,7 @@ import { ArrowLeft, ClipboardCheck } from "lucide-react";
 import Link from "next/link";
 import { CommentThread } from "@/components/comments/CommentThread";
 import { CommentService } from "@/lib/services/comment.service";
+import { parseRubric } from "@/lib/assessment/rubric";
 
 export default async function LecturerSubmissionsPage({
   params,
@@ -23,7 +24,7 @@ export default async function LecturerSubmissionsPage({
 
   const { data: assignment } = await supabase
     .from("assignments")
-    .select("id,title,total_points,course_section_id")
+    .select("id,title,total_points,course_section_id,rubric")
     .eq("id", assignmentId)
     .maybeSingle();
 
@@ -41,7 +42,7 @@ export default async function LecturerSubmissionsPage({
         supabase
           .from("assignment_submissions")
           .select(
-            "id,student_id,content,file_metadata,status,score,feedback,is_late,submitted_at,profiles(first_name,last_name,email)",
+            "id,student_id,content,file_metadata,status,score,feedback,rubric_scores,is_late,submitted_at,profiles(first_name,last_name,email)",
           )
           .eq("assignment_id", assignmentId)
           .order("submitted_at", { ascending: false })
@@ -85,7 +86,7 @@ export default async function LecturerSubmissionsPage({
         <EmptyState title="No submissions yet" description="Student submissions will appear here as they arrive." />
       ) : (
         <SubmissionGradingPanel
-          assignment={{ id: assignment.id, title: assignment.title, totalPoints: assignment.total_points }}
+          assignment={{ id: assignment.id, title: assignment.title, totalPoints: assignment.total_points, rubric: parseRubric(assignment.rubric) }}
           submissions={submissions}
         />
       )}

@@ -1,4 +1,5 @@
 import { SupabaseClient } from '@supabase/supabase-js';
+import { parseRubric, scoreRubric, type RubricScores } from '@/lib/assessment/rubric';
 
 export class GradeService {
   constructor(private supabase: SupabaseClient<any>) {}
@@ -12,10 +13,10 @@ export class GradeService {
     if (!data) throw new Error('Unauthorized: Lecturer not assigned to this course section');
   }
 
-  async gradeSubmission(universityId: string, lecturerId: string, submissionId: string, score: number, feedback?: string, feedbackFileUrls?: string[]) {
+  async gradeSubmission(universityId: string, lecturerId: string, submissionId: string, score: number, feedback?: string, feedbackFileUrls?: string[], rubricScores?: RubricScores) {
     // 1. Get submission and assignment to check limits and auth
     const { data: submission } = await this.supabase.from('assignment_submissions')
-      .select('id, student_id, assignment_id, assignments(course_section_id, total_points, title)')
+      .select('id, student_id, assignment_id, assignments(course_section_id, total_points, title, rubric)')
       .eq('id', submissionId)
       .single();
       
@@ -24,6 +25,16 @@ export class GradeService {
     // Type casting because supabase nested joins return dynamic types
     const assignment = Array.isArray(submission.assignments) ? submission.assignments[0] : submission.assignments;
     if (!assignment) throw new Error('Assignment data missing');
+
+    // Marked against a rubric: the picked levels decide the score, never a
+    // total typed or sent by the client.
+    if (rubricScores) {
+      const rubric = parseRubric((assignment as any).rubric);
+      if (!rubric) throw new Error('This assignment has no rubric to mark against.');
+      const result = scoreRubric(rubric, rubricScores);
+      if (!result.complete) throw new Error('Pick a level for every criterion before saving.');
+      score = result.score;
+    }
 
     if (score > (assignment as any).total_points) {
       throw new Error(`Score cannot exceed maximum points (${(assignment as any).total_points})`);
@@ -38,6 +49,7 @@ export class GradeService {
         score,
         feedback,
         feedback_file_urls: feedbackFileUrls || [],
+        ...(rubricScores && { rubric_scores: rubricScores }),
         status: 'graded',
         graded_at: now,
         updated_at: now
@@ -106,6 +118,7 @@ export class GradeService {
       assignment_id: submission.assignment_id,
       assignment_title: (assignment as any).title,
       total_points: (assignment as any).total_points,
+      score,
     };
   }
 }

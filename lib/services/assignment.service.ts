@@ -1,5 +1,11 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import { AssignmentPayload } from '@/types/assignment';
+import { rubricMaxPoints } from '@/lib/assessment/rubric';
+
+// With a rubric, the assignment is worth exactly what the rubric can award.
+function pointsFor(payload: Partial<AssignmentPayload>) {
+  return payload.rubric ? rubricMaxPoints(payload.rubric) : payload.totalPoints;
+}
 
 export class AssignmentService {
   constructor(private supabase: SupabaseClient<any>) {}
@@ -22,7 +28,8 @@ export class AssignmentService {
       title: payload.title,
       description: payload.description,
       due_date: payload.dueDate,
-      total_points: payload.totalPoints,
+      total_points: pointsFor(payload),
+      rubric: payload.rubric ?? null,
       is_published: payload.isPublished || false,
       allow_late_submissions: payload.allowLateSubmissions || false,
       max_resubmissions: payload.maxResubmissions || 1,
@@ -72,7 +79,8 @@ export class AssignmentService {
         ...(payload.title && { title: payload.title }),
         ...(payload.description !== undefined && { description: payload.description || null }),
         ...(payload.dueDate && { due_date: payload.dueDate }),
-        ...(payload.totalPoints !== undefined && { total_points: payload.totalPoints }),
+        ...(pointsFor(payload) !== undefined && { total_points: pointsFor(payload) }),
+        ...(payload.rubric !== undefined && { rubric: payload.rubric }),
         ...(payload.isPublished !== undefined && { is_published: payload.isPublished }),
         ...(payload.allowLateSubmissions !== undefined && { allow_late_submissions: payload.allowLateSubmissions }),
         ...(payload.maxResubmissions !== undefined && { max_resubmissions: payload.maxResubmissions }),

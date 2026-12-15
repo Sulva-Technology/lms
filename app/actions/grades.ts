@@ -28,6 +28,7 @@ export async function gradeSubmissionAction(submissionId: string, payload: any) 
             parsed.data.score,
             parsed.data.feedback,
             parsed.data.feedbackFileUrls,
+            parsed.data.rubricScores,
         );
     } catch (err: any) {
         return { error: err.message };
@@ -45,15 +46,15 @@ export async function gradeSubmissionAction(submissionId: string, payload: any) 
                 universityId: session.universityId!,
                 userId: result.student_id,
                 title: 'Your assignment has been graded',
-                message: `You scored ${parsed.data.score} out of ${result.total_points ?? parsed.data.score}.`,
+                message: `You scored ${result.score} out of ${result.total_points ?? result.score}.`,
                 type: 'grade',
                 linkUrl: assignmentUrl,
                 email: ({ name }) =>
                     renderGradePostedEmail({
                         studentName: name,
                         assignmentTitle: result.assignment_title || 'your assignment',
-                        score: parsed.data.score,
-                        totalPoints: result.total_points ?? parsed.data.score,
+                        score: result.score,
+                        totalPoints: result.total_points ?? result.score,
                         url: `${env.NEXT_PUBLIC_APP_URL}${assignmentUrl}`,
                     }),
             });

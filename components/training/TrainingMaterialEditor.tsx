@@ -95,7 +95,7 @@ export function TrainingMaterialEditor({
         <button
           type="button"
           onClick={() => setAdding((value) => !value)}
-          className="inline-flex items-center gap-2 rounded-xl border border-line px-4 py-2 text-sm font-semibold text-ink hover:bg-surface-muted"
+          className="inline-flex items-center gap-2 rounded-xl border border-line px-4 py-2 text-sm font-semibold text-ink hover:bg-canvas-sunken"
         >
           <Plus size={15} /> Add a step
         </button>
@@ -114,7 +114,7 @@ export function TrainingMaterialEditor({
           {rows.map((row, index) => {
             const Icon = ICON[row.kind] || FileText;
             return (
-              <li key={row.id} className="rounded-2xl border border-line bg-surface-muted p-4">
+              <li key={row.id} className="rounded-2xl border border-line bg-canvas-sunken p-4">
                 {editing === row.id ? (
                   <form action={(formData) => save(row.id, formData)} className="grid gap-2">
                     <input name="title" defaultValue={row.title} required className={inputClass} />
@@ -173,7 +173,7 @@ export function TrainingMaterialEditor({
       )}
 
       {adding ? (
-        <form action={add} className="grid gap-2 rounded-2xl border border-line bg-surface-muted p-4">
+        <form action={add} className="grid gap-2 rounded-2xl border border-line bg-canvas-sunken p-4">
           <input name="title" required placeholder="Name this step" className={inputClass} />
           <select name="kind" defaultValue="written" className={inputClass}>
             <option value="written">Written lesson</option>

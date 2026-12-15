@@ -71,7 +71,7 @@ export function StartClassroomFlow({
         </p>
         <a
           href={existing.url}
-          className="flex min-h-12 w-full items-center justify-center rounded-control bg-primary px-4 font-semibold text-primary-contrast transition-colors hover:bg-primary-hover"
+          className="flex min-h-12 w-full items-center justify-center rounded-xl bg-primary px-4 font-semibold text-primary-contrast transition-colors hover:bg-primary-hover"
         >
           Open my classroom
         </a>

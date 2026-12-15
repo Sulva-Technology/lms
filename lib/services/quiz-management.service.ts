@@ -35,7 +35,7 @@ export class QuizManagementService {
         course_section_id,
         course_sections(courses(code,title)),
         quiz_questions(id,question_text,points,order_index,quiz_options(id)),
-        quiz_attempts(id,status,score,percentage,completed_at,submitted_at)
+        quiz_attempts(id,status,score,percentage,completed_at,submitted_at,needs_review)
       `)
       .in("course_section_id", sectionIds)
       .order("created_at", { ascending: false });
@@ -54,6 +54,7 @@ export class QuizManagementService {
         questions: [...questions].sort((a: any, b: any) => (a.order_index || 0) - (b.order_index || 0)),
         optionCount: questions.reduce((sum: number, question: any) => sum + (question.quiz_options || []).length, 0),
         attemptCount: attempts.length,
+        reviewCount: attempts.filter((attempt: any) => attempt.needs_review).length,
         averageScore: attempts.length
           ? Math.round(attempts.reduce((sum: number, attempt: any) => sum + Number(attempt.percentage || 0), 0) / attempts.length)
           : 0,

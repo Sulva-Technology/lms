@@ -5,13 +5,21 @@ import { motion } from "motion/react";
 import { AlertCircle, CheckCircle2, Clock3, Loader2, Send, Trophy } from "lucide-react";
 import { submitQuizAttemptAction } from "@/app/actions/quizzes";
 
+type Answer = string | string[];
+
+const isAnswered = (value: Answer | undefined) =>
+  Array.isArray(value) ? value.length > 0 : Boolean(value && value.trim());
+
+const fieldClass =
+  "w-full rounded-2xl border border-line bg-surface px-4 py-3 text-sm text-ink outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
+
 export function StudentQuizAttemptClient({ quiz }: { quiz: any }) {
-  const [answers, setAnswers] = React.useState<Record<string, string>>({});
+  const [answers, setAnswers] = React.useState<Record<string, Answer>>({});
   const [pending, setPending] = React.useState(false);
   const [result, setResult] = React.useState<any>(quiz.latestAttempt || null);
   const [error, setError] = React.useState("");
 
-  const answered = Object.keys(answers).length;
+  const answered = quiz.questions.filter((question: any) => isAnswered(answers[question.id])).length;
   const total = quiz.questions.length;
   const completed = result?.status === "completed";
 
@@ -28,7 +36,13 @@ export function StudentQuizAttemptClient({ quiz }: { quiz: any }) {
       setError(response.error);
       return;
     }
-    setResult({ status: "completed", score: response.score, max_score: response.maxScore, percentage: response.percentage });
+    setResult({
+      status: "completed",
+      score: response.score,
+      max_score: response.maxScore,
+      percentage: response.percentage,
+      needs_review: response.needsReview,
+    });
   }
 
   if (completed) {
@@ -37,6 +51,11 @@ export function StudentQuizAttemptClient({ quiz }: { quiz: any }) {
         <Trophy className="mx-auto text-success" size={56} />
         <h2 className="mt-5 font-outfit text-3xl font-semibold text-ink">Quiz submitted</h2>
         <p className="mt-2 text-ink-muted">Score: {Number(result.score || 0)} / {Number(result.max_score || 0)} ({Number(result.percentage || 0)}%)</p>
+        {result.needs_review ? (
+          <p className="mx-auto mt-3 max-w-md text-sm text-ink-muted">
+            Some of your written answers are waiting for your lecturer to mark, so this score may rise.
+          </p>
+        ) : null}
       </div>
     );
   }
@@ -57,22 +76,54 @@ export function StudentQuizAttemptClient({ quiz }: { quiz: any }) {
             </legend>
             <p className="mt-4 text-base leading-7 text-ink">{question.question_text}</p>
             <div className="mt-5 grid gap-3">
-              {(question.quiz_options || []).map((option: any) => {
-                const active = answers[question.id] === option.id;
-                return (
-                  <label key={option.id} className={`flex cursor-pointer items-center gap-3 rounded-2xl border p-4 text-sm transition ${active ? "border-primary/25 bg-primary-soft text-primary-contrast" : "border-line bg-status-soft text-ink-muted hover:bg-ink/[0.06]"}`}>
-                    <input
-                      type="radio"
-                      name={question.id}
-                      value={option.id}
-                      checked={active}
-                      onChange={() => setAnswers((current) => ({ ...current, [question.id]: option.id }))}
-                      className="accent-primary"
-                    />
-                    {option.option_text}
-                  </label>
-                );
-              })}
+              {question.question_type === "essay" ? (
+                <textarea
+                  aria-label={`Answer to question ${index + 1}`}
+                  rows={8}
+                  maxLength={10000}
+                  value={(answers[question.id] as string) || ""}
+                  onChange={(event) => setAnswers((current) => ({ ...current, [question.id]: event.target.value }))}
+                  placeholder="Write your answer…"
+                  className={`${fieldClass} resize-y leading-6`}
+                />
+              ) : question.question_type === "short_answer" ? (
+                <input
+                  aria-label={`Answer to question ${index + 1}`}
+                  maxLength={500}
+                  value={(answers[question.id] as string) || ""}
+                  onChange={(event) => setAnswers((current) => ({ ...current, [question.id]: event.target.value }))}
+                  placeholder="Your answer"
+                  className={fieldClass}
+                />
+              ) : (
+                (question.quiz_options || []).map((option: any) => {
+                  const multi = question.question_type === "multi_select";
+                  const current = answers[question.id];
+                  const active = multi ? Array.isArray(current) && current.includes(option.id) : current === option.id;
+                  return (
+                    <label key={option.id} className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl border p-4 text-sm transition ${active ? "border-primary/40 bg-primary-soft text-ink" : "border-line bg-status-soft text-ink-muted hover:bg-ink/[0.06]"}`}>
+                      <input
+                        type={multi ? "checkbox" : "radio"}
+                        name={question.id}
+                        value={option.id}
+                        checked={active}
+                        onChange={() =>
+                          setAnswers((all) => {
+                            if (!multi) return { ...all, [question.id]: option.id };
+                            const list = Array.isArray(all[question.id]) ? (all[question.id] as string[]) : [];
+                            return { ...all, [question.id]: active ? list.filter((id) => id !== option.id) : [...list, option.id] };
+                          })
+                        }
+                        className="h-4 w-4 accent-primary"
+                      />
+                      {option.option_text}
+                    </label>
+                  );
+                })
+              )}
+              {question.question_type === "multi_select" ? (
+                <p className="text-xs text-ink-subtle">Select every answer that applies.</p>
+              ) : null}
             </div>
           </motion.fieldset>
         ))}

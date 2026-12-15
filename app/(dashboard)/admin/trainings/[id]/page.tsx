@@ -113,21 +113,21 @@ export default async function TrainingDetailPage({ params }: { params: Promise<{
       </Link>
 
       <div className="flex flex-wrap gap-2 text-xs">
-        <span className="rounded-lg bg-surface-muted px-3 py-1.5 font-semibold text-ink-muted">
+        <span className="rounded-lg bg-canvas-sunken px-3 py-1.5 font-semibold text-ink-muted">
           {training.status === "published" ? "Available" : "Draft"}
         </span>
         {training.valid_for_months ? (
-          <span className="rounded-lg bg-surface-muted px-3 py-1.5 font-semibold text-ink-muted">
+          <span className="rounded-lg bg-canvas-sunken px-3 py-1.5 font-semibold text-ink-muted">
             Repeats every {training.valid_for_months} months
           </span>
         ) : null}
         {training.pass_mark !== null ? (
-          <span className="rounded-lg bg-surface-muted px-3 py-1.5 font-semibold text-ink-muted">
+          <span className="rounded-lg bg-canvas-sunken px-3 py-1.5 font-semibold text-ink-muted">
             Pass mark {training.pass_mark}%
           </span>
         ) : null}
         {cohort?.starts_on ? (
-          <span className="rounded-lg bg-surface-muted px-3 py-1.5 font-semibold text-ink-muted">
+          <span className="rounded-lg bg-canvas-sunken px-3 py-1.5 font-semibold text-ink-muted">
             From {new Date(cohort.starts_on).toLocaleDateString()}
           </span>
         ) : null}

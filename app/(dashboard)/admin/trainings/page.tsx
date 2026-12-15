@@ -76,12 +76,12 @@ export default async function TrainingsPage() {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {training.published ? null : (
-                    <span className="rounded-lg bg-surface-muted px-3 py-1.5 text-xs font-semibold text-ink-muted">
+                    <span className="rounded-lg bg-canvas-sunken px-3 py-1.5 text-xs font-semibold text-ink-muted">
                       Draft
                     </span>
                   )}
                   {training.repeats ? (
-                    <span className="rounded-lg bg-surface-muted px-3 py-1.5 text-xs font-semibold text-ink-muted">
+                    <span className="rounded-lg bg-canvas-sunken px-3 py-1.5 text-xs font-semibold text-ink-muted">
                       Repeats every {training.repeats} months
                     </span>
                   ) : null}
@@ -97,7 +97,7 @@ export default async function TrainingsPage() {
                 </span>
                 {training.overdue > 0 ? (
                   <span className="text-ink-muted">
-                    <span className="font-outfit text-xl font-semibold text-warning">{training.overdue}</span> overdue
+                    <span className="font-outfit text-xl font-semibold text-warn">{training.overdue}</span> overdue
                   </span>
                 ) : null}
               </div>
