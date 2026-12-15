@@ -40,6 +40,11 @@ const integrationEnvVars: Array<{ name: string; feature: string; degradation: st
     degradation: 'notifications are in-app only; no email is sent',
   },
   {
+    name: 'VIDEO_PROVIDER',
+    feature: 'Adaptive lesson video',
+    degradation: 'lessons play the uploaded MP4 at full size, which is heavy on mobile data',
+  },
+  {
     name: 'CRON_SECRET',
     feature: 'Due-date reminders',
     degradation: 'the reminder job refuses to run, so students get no "due soon" nudges',

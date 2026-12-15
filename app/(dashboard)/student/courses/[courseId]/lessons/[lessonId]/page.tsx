@@ -7,6 +7,7 @@ import { STORAGE_BUCKETS } from "@/lib/storage/paths";
 import { ArrowLeft, PlayCircle } from "lucide-react";
 import Link from "next/link";
 import { SaveOfflineButton } from "@/components/pwa/SaveOfflineButton";
+import { providerByName } from "@/lib/video/streaming";
 
 export default async function LessonPage({ params }: { params: Promise<{ courseId: string; lessonId: string }> }) {
   const { courseId, lessonId } = await params;
@@ -23,7 +24,7 @@ export default async function LessonPage({ params }: { params: Promise<{ courseI
 
   const { data: lesson, error } = await supabase
     .from("lessons")
-    .select("id,title,content,resource_type,duration_seconds,is_published,course_modules(course_id,title),lesson_progress(is_completed,last_accessed),video_assets(id,playback_id,playback_url,thumbnail_url,status,duration,storage_path,file_name)")
+    .select("id,title,content,resource_type,duration_seconds,is_published,course_modules(course_id,title),lesson_progress(is_completed,last_accessed),video_assets(id,playback_id,playback_url,thumbnail_url,status,duration,storage_path,file_name,content_type,stream_provider,stream_playback_id,stream_hls_url,stream_status)")
     .eq("id", lessonId)
     .single();
 
@@ -40,6 +41,16 @@ export default async function LessonPage({ params }: { params: Promise<{ courseI
       .createSignedUrl(videoAsset.storage_path, 60 * 60 * 4);
     videoUrl = signed?.signedUrl || null;
   }
+
+  // The adaptive stream, once transcoding has finished; the MP4 above stays
+  // as the fallback.
+  const streamUrl =
+    enrollment && videoAsset?.stream_status === "ready" && videoAsset.stream_provider
+      ? providerByName(videoAsset.stream_provider)?.playbackUrl({
+          playbackId: videoAsset.stream_playback_id,
+          hlsUrl: videoAsset.stream_hls_url,
+        }) ?? null
+      : null;
 
   const courseModule = Array.isArray(lesson.course_modules) ? lesson.course_modules[0] : lesson.course_modules;
 
@@ -71,7 +82,7 @@ export default async function LessonPage({ params }: { params: Promise<{ courseI
       ) : !lesson.is_published ? (
         <EmptyState title="Lesson not published" description="This lesson is still being prepared by your lecturer." />
       ) : (
-        <LessonWorkspace lesson={lesson} courseId={courseId} videoUrl={videoUrl} />
+        <LessonWorkspace lesson={lesson} courseId={courseId} videoUrl={videoUrl} streamUrl={streamUrl} />
       )}
     </div>
   );

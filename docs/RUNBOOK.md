@@ -336,3 +336,30 @@ Hobby plans allow one run a day, so keep the daily schedule there.
 Lecturers also nudge by hand from **Missing work** (`/lecturer/missing`).
 Each student hears from a lecturer at most once a day per piece of work, and
 lecturers are rate-limited to 30 nudges every 10 minutes.
+
+## Adaptive lesson video
+
+Lesson videos are uploaded as MP4 to Supabase Storage, and that file always
+plays. With a streaming provider configured, each upload is also sent for
+transcoding into HLS, and lessons switch to the adaptive stream when it is
+ready: quality follows the student's bandwidth, and "Data saver" (on by
+default on 2G/3G or when the phone asks to save data) caps it at 480p.
+
+Mux (recommended; `video_quality: basic` encoding is free):
+1. Create an access token with Mux Video read/write. Set `VIDEO_PROVIDER=mux`,
+   `MUX_TOKEN_ID`, `MUX_TOKEN_SECRET`.
+2. Add a webhook to `https://<app>/api/webhooks/video/mux` and set
+   `MUX_WEBHOOK_SECRET` to its signing secret.
+3. Optional, recommended for paid courses: create a signing key and set
+   `MUX_SIGNING_KEY_ID` and `MUX_SIGNING_PRIVATE_KEY`. New uploads then get
+   signed playback, and stream links expire after 4 hours.
+
+Cloudflare Stream: set `VIDEO_PROVIDER=cloudflare`, `CLOUDFLARE_ACCOUNT_ID`,
+`CLOUDFLARE_STREAM_TOKEN` (Stream:Edit), register
+`https://<app>/api/webhooks/video/cloudflare` with
+`PUT /accounts/{id}/stream/webhook`, and set `CLOUDFLARE_STREAM_WEBHOOK_SECRET`
+to the `secret` it returns.
+
+Apply migration `052_adaptive_video.sql` first. Videos uploaded before the
+provider was configured keep playing as MP4; re-upload one to stream it.
+Lecturers see "Optimising for mobile data…" until the provider reports back.

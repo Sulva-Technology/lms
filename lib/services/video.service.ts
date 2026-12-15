@@ -1,5 +1,6 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import { CreateVideoAssetPayload } from '@/types/video';
+import type { StreamEvent, StreamingProvider } from '@/lib/video/streaming';
 
 export interface AttachLessonVideoInput {
   universityId: string;
@@ -116,6 +117,69 @@ export class VideoAssetService {
     if (lessonError) throw lessonError;
 
     return data;
+  }
+
+  /**
+   * Hands an attached MP4 to the streaming provider. Never throws: a provider
+   * failure is recorded on the row and the MP4 simply keeps playing.
+   */
+  async startStreaming(input: {
+    assetRowId: string;
+    provider: StreamingProvider;
+    sourceUrl: string;
+    title: string;
+  }) {
+    try {
+      const started = await input.provider.start({
+        sourceUrl: input.sourceUrl,
+        passthrough: input.assetRowId,
+        title: input.title,
+      });
+      await this.supabase
+        .from('video_assets')
+        .update({
+          stream_provider: input.provider.name,
+          stream_asset_id: started.assetId,
+          stream_playback_id: started.playbackId,
+          stream_hls_url: started.hlsUrl,
+          stream_status: 'processing',
+          stream_error: null,
+        })
+        .eq('id', input.assetRowId);
+      return { ok: true as const };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not start streaming';
+      await this.supabase
+        .from('video_assets')
+        .update({ stream_provider: input.provider.name, stream_status: 'errored', stream_error: message.slice(0, 500) })
+        .eq('id', input.assetRowId);
+      return { ok: false as const, error: message };
+    }
+  }
+
+  /** Applies a verified provider webhook. Unknown assets are ignored. */
+  async applyStreamEvent(provider: string, event: StreamEvent) {
+    if (event.state === 'other' || !event.assetId) return { updated: false };
+    const updates: Record<string, unknown> =
+      event.state === 'ready'
+        ? {
+            stream_status: 'ready',
+            stream_error: null,
+            ...(event.playbackId && { stream_playback_id: event.playbackId }),
+            ...(event.hlsUrl && { stream_hls_url: event.hlsUrl }),
+            ...(event.thumbnailUrl && { thumbnail_url: event.thumbnailUrl }),
+            ...(event.durationSeconds && { duration: event.durationSeconds }),
+          }
+        : { stream_status: 'errored', stream_error: (event.error || 'Transcoding failed').slice(0, 500) };
+
+    const { data, error } = await this.supabase
+      .from('video_assets')
+      .update(updates)
+      .eq('stream_provider', provider)
+      .eq('stream_asset_id', event.assetId)
+      .select('id');
+    if (error) throw error;
+    return { updated: (data || []).length > 0 };
   }
 
   async removeLessonVideo(lessonId: string) {

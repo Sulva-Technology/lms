@@ -4,16 +4,20 @@ import * as React from "react";
 import { motion } from "motion/react";
 import { CheckCircle2, FileText, Loader2, MessageSquareText, PlayCircle, Save } from "lucide-react";
 import { saveStudentNoteAction, updateLessonProgressAction } from "@/app/actions/learning";
+import { AdaptivePlayer } from "@/components/video/AdaptivePlayer";
 
 export function LessonWorkspace({
   lesson,
   courseId,
   videoUrl,
+  streamUrl = null,
 }: {
   lesson: any;
   courseId: string;
   /** Signed playback URL minted on the server; null when no video is attached. */
   videoUrl: string | null;
+  /** Adaptive HLS stream, when the video has finished transcoding. */
+  streamUrl?: string | null;
 }) {
   const progress = lesson.lesson_progress?.[0];
   const video = lesson.video_assets?.[0];
@@ -47,17 +51,14 @@ export function LessonWorkspace({
           className="overflow-hidden rounded-[32px] border border-line bg-surface shadow-2xl"
         >
           <div className="aspect-video bg-[radial-gradient(circle_at_center,rgba(59,130,246,0.22),transparent_55%)]">
-            {videoUrl ? (
-              <video
-                controls
-                controlsList="nodownload"
-                className="h-full w-full bg-black object-contain"
-                poster={video?.thumbnail_url || undefined}
+            {videoUrl || streamUrl ? (
+              <AdaptivePlayer
+                hlsUrl={streamUrl}
+                mp4Url={videoUrl}
+                mp4Type={video?.content_type}
+                poster={video?.thumbnail_url}
                 onEnded={() => { if (!completed) void markComplete(); }}
-              >
-                <source src={videoUrl} type={video?.content_type || undefined} />
-                Your browser cannot play this video.
-              </video>
+              />
             ) : (
               <div className="flex h-full items-center justify-center text-center">
                 <div>

@@ -10,7 +10,15 @@ export type LessonVideo = {
   id: string;
   file_name: string | null;
   duration: number | null;
+  stream_status?: "none" | "processing" | "ready" | "errored" | null;
 } | null;
+
+// What students get. The MP4 always plays; streaming makes it lighter.
+const STREAM_LABEL: Record<string, { text: string; tone: string }> = {
+  processing: { text: "Optimising for mobile data…", tone: "bg-info/10 text-info" },
+  ready: { text: "Adaptive streaming on", tone: "bg-success/10 text-success" },
+  errored: { text: "Streaming failed — students get the original file", tone: "bg-warn/10 text-warn" },
+};
 
 export function LessonVideoUploader({
   lessonId,
@@ -48,8 +56,14 @@ export function LessonVideoUploader({
         return;
       }
 
-      setCurrent({ id: result.asset.id, file_name: file.fileName, duration: null });
-      setMessage("Video attached. Students can now play this lesson.");
+      const stream_status =
+        result.streaming === "processing" ? "processing" : result.streaming === "failed" ? "errored" : "none";
+      setCurrent({ id: result.asset.id, file_name: file.fileName, duration: null, stream_status });
+      setMessage(
+        stream_status === "processing"
+          ? "Video attached. Students can play it now; a lighter streaming version will be ready in a few minutes."
+          : "Video attached. Students can now play this lesson.",
+      );
     });
   }
 
@@ -78,7 +92,16 @@ export function LessonVideoUploader({
         <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-status-soft px-4 py-3">
           <span className="flex min-w-0 items-center gap-2 text-sm text-success">
             <CheckCircle2 size={15} className="shrink-0" />
-            <span className="truncate text-ink">{current.file_name || "Attached video"}</span>
+            <span className="min-w-0">
+              <span className="block truncate text-ink">{current.file_name || "Attached video"}</span>
+              {current.stream_status && STREAM_LABEL[current.stream_status] && (
+                <span
+                  className={`mt-1 inline-flex rounded-pill px-2 py-0.5 text-[11px] font-semibold ${STREAM_LABEL[current.stream_status].tone}`}
+                >
+                  {STREAM_LABEL[current.stream_status].text}
+                </span>
+              )}
+            </span>
           </span>
           <button
             type="button"

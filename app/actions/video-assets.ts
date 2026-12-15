@@ -6,6 +6,9 @@ import { VideoAssetService } from '@/lib/services/video.service';
 import { attachLessonVideoSchema } from '@/lib/validation/video';
 import { assertPathBelongsToUniversity } from '@/lib/storage/paths';
 import { revalidatePath } from 'next/cache';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { STORAGE_BUCKETS } from '@/lib/storage/paths';
+import { streamingProvider } from '@/lib/video/streaming';
 
 /**
  * Attaches an already-uploaded storage object to a lesson as its video.
@@ -45,8 +48,31 @@ export async function attachLessonVideoAction(payload: any) {
             durationSeconds: parsed.data.durationSeconds,
         });
 
+        // Adaptive streaming, when a provider is configured. The provider
+        // fetches the MP4 from a short-lived signed URL; the upload itself
+        // has already succeeded whatever happens here.
+        let streaming: 'off' | 'processing' | 'failed' = 'off';
+        const provider = streamingProvider();
+        if (provider) {
+            const admin = createAdminClient();
+            const { data: signed } = await admin.storage
+                .from(STORAGE_BUCKETS.LESSON_VIDEO)
+                .createSignedUrl(parsed.data.storagePath, 6 * 3600);
+            if (signed?.signedUrl) {
+                const started = await new VideoAssetService(admin as any).startStreaming({
+                    assetRowId: asset.id,
+                    provider,
+                    sourceUrl: signed.signedUrl,
+                    title: parsed.data.fileName,
+                });
+                streaming = started.ok ? 'processing' : 'failed';
+            } else {
+                streaming = 'failed';
+            }
+        }
+
         revalidatePath(`/lecturer/courses/${parsed.data.courseId}`);
-        return { success: true, asset };
+        return { success: true, asset, streaming };
     } catch (error: any) {
         return { error: error.message };
     }
