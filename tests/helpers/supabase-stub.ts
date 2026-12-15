@@ -54,6 +54,8 @@ export function createSupabaseStub(seed: Record<string, Row[]>): SupabaseStub {
     const notNulls: string[] = [];
     const nulls: string[] = [];
     const disjunctions: Array<Array<[string, string]>> = [];
+    const ranges: Array<[string, 'gt' | 'gte' | 'lt' | 'lte', any]> = [];
+    let ignoreConflictOn: string[] | null = null;
     let sort: { column: string; ascending: boolean } | null = null;
     let take: number | null = null;
     let mode: 'select' | 'insert' | 'update' | 'delete' = 'select';
@@ -78,16 +80,36 @@ export function createSupabaseStub(seed: Record<string, Row[]>): SupabaseStub {
       nulls.every((column) => value(row, column) === null || value(row, column) === undefined) &&
       disjunctions.every((alternatives) =>
         alternatives.some(([column, expected]) => String(value(row, column)) === expected),
-      );
+      ) &&
+      ranges.every(([column, operator, bound]) => {
+        const actual = value(row, column);
+        if (actual === null || actual === undefined) return false;
+        if (operator === 'gt') return actual > bound;
+        if (operator === 'gte') return actual >= bound;
+        if (operator === 'lt') return actual < bound;
+        return actual <= bound;
+      });
 
     const run = (): Row[] => {
       if (settled) return settled;
 
       if (mode === 'insert') {
-        const rows = (Array.isArray(payload) ? payload : [payload as Row]).map((row) => ({
+        let rows = (Array.isArray(payload) ? payload : [payload as Row]).map((row) => ({
           id: row.id ?? nextId(),
           ...row,
         }));
+        // upsert(..., { ignoreDuplicates: true }) skips rows that collide on the
+        // conflict target and returns only the rows it actually wrote.
+        if (ignoreConflictOn) {
+          const keys = ignoreConflictOn;
+          const sameKey = (a: Row, b: Row) => keys.every((column) => a[column] === b[column]);
+          const kept: Row[] = [];
+          for (const row of rows) {
+            if (tables[table].some((existing) => sameKey(existing, row)) || kept.some((other) => sameKey(other, row))) continue;
+            kept.push(row);
+          }
+          rows = kept;
+        }
         for (const row of rows) {
           tables[table].push(row);
           record(inserted, table, row);
@@ -140,14 +162,19 @@ export function createSupabaseStub(seed: Record<string, Row[]>): SupabaseStub {
         payload = value;
         return chain;
       },
-      upsert: (value: Row | Row[], options?: { onConflict?: string }) => {
+      upsert: (value: Row | Row[], options?: { onConflict?: string; ignoreDuplicates?: boolean }) => {
         mode = 'insert';
         payload = value;
         if (options?.onConflict) {
           upsertConflicts[table] = options.onConflict.split(',').map((column) => column.trim());
+          if (options.ignoreDuplicates) ignoreConflictOn = upsertConflicts[table];
         }
         return chain;
       },
+      gt: (column: string, bound: any) => (ranges.push([column, 'gt', bound]), chain),
+      gte: (column: string, bound: any) => (ranges.push([column, 'gte', bound]), chain),
+      lt: (column: string, bound: any) => (ranges.push([column, 'lt', bound]), chain),
+      lte: (column: string, bound: any) => (ranges.push([column, 'lte', bound]), chain),
       update: (value: Row) => {
         mode = 'update';
         payload = value;

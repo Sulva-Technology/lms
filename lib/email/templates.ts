@@ -111,3 +111,32 @@ export function renderOrganisationAddedEmail(input: {
   const text = `Hi ${input.name}, you now have access to ${input.organisationName} on Sulva. Sign in with the password you already use: ${input.url}`;
   return { subject, html, text };
 }
+
+export function renderWorkReminderEmail(input: {
+  studentName: string;
+  kind: 'assignment' | 'quiz';
+  title: string;
+  courseCode: string;
+  /** e.g. "in 5 hours", or null when the work is already past due. */
+  dueIn: string | null;
+  url: string;
+  nudgedBy?: string | null;
+}): EmailBody {
+  const noun = input.kind === 'quiz' ? 'quiz' : 'assignment';
+  const subject = input.dueIn
+    ? `${input.courseCode}: "${input.title}" is due ${input.dueIn}`
+    : `${input.courseCode}: "${input.title}" is waiting for you`;
+  const lead = input.nudgedBy
+    ? `${escapeHtml(input.nudgedBy)} is checking in about your ${noun}`
+    : `A reminder about your ${noun}`;
+  const when = input.dueIn ? `It is due ${escapeHtml(input.dueIn)}.` : 'It is past due, and it is not too late to hand it in if your teacher still accepts work.';
+  const html = layout(
+    subject,
+    `<p style="margin:0;color:#cbd5f5;line-height:1.6">Hi ${escapeHtml(input.studentName)}, ${lead}
+     <strong style="color:#ffffff">${escapeHtml(input.title)}</strong> for ${escapeHtml(input.courseCode)}. ${when}</p>`,
+    input.url,
+    input.kind === 'quiz' ? 'Open quiz' : 'Open assignment',
+  );
+  const text = `Hi ${input.studentName}, ${input.nudgedBy ? `${input.nudgedBy} is checking in about` : 'a reminder about'} "${input.title}" (${input.courseCode}). ${input.dueIn ? `Due ${input.dueIn}.` : 'It is past due.'} ${input.url}`;
+  return { subject, html, text };
+}

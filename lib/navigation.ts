@@ -21,7 +21,9 @@ import {
   VideoIcon,
   MessageSquare,
   Megaphone,
-  ShieldCheck
+  ShieldCheck,
+  ListTodo,
+  ClipboardX,
 } from "lucide-react"
 import { NavSection, Role, NavItem } from "@/types/navigation"
 import { translateLabel, type Vocabulary } from "@/lib/ui/labels"
@@ -32,6 +34,7 @@ export const navigationConfig: NavSection[] = [
   {
     items: [
       { id: "s-dash", label: "Dashboard", href: "/student", icon: LayoutDashboard, role: ["student"] },
+      { id: "s-todo", label: "To-do", href: "/student/todo", icon: ListTodo, role: ["student"] },
       { id: "s-courses", label: "My Courses", href: "/student/courses", icon: BookOpen, role: ["student"] },
       { id: "s-reg", label: "Course Registration", href: "/student/registration", icon: FileCheck2, role: ["student"] },
       { id: "s-live", label: "Live Classes", href: "/student/live-classes", icon: Video, role: ["student"] },
@@ -56,6 +59,7 @@ export const navigationConfig: NavSection[] = [
       { id: "l-certs", label: "Certificates", href: "/lecturer/certificates", icon: Award, role: ["lecturer"] },
       { id: "l-assign", label: "Assignments", href: "/lecturer/assignments", icon: FileText, role: ["lecturer"] },
       { id: "l-quiz", label: "Quizzes", href: "/lecturer/quizzes", icon: Target, role: ["lecturer"] },
+      { id: "l-missing", label: "Missing work", href: "/lecturer/missing", icon: ClipboardX, role: ["lecturer"] },
       { id: "l-gradebook", label: "Gradebook", href: "/lecturer/gradebook", icon: Award, role: ["lecturer"] },
       { id: "l-attendance", label: "Attendance", href: "/lecturer/attendance", icon: Users, role: ["lecturer"] },
       { id: "l-qa", label: "Questions", href: "/lecturer/questions", icon: MessageSquare, role: ["lecturer"] },

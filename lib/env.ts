@@ -14,6 +14,7 @@ const envSchema = z.object({
   EMAIL_FROM: z.string().optional(),
   UPSTASH_REDIS_REST_URL: z.string().url().optional(),
   UPSTASH_REDIS_REST_TOKEN: z.string().optional(),
+  CRON_SECRET: z.string().optional(),
 })
 
 // A dashboard variable that exists with an empty value is the same thing as an
@@ -52,4 +53,5 @@ export const env = envSchema.parse({
   EMAIL_FROM: optional(process.env.EMAIL_FROM),
   UPSTASH_REDIS_REST_URL: optional(process.env.UPSTASH_REDIS_REST_URL),
   UPSTASH_REDIS_REST_TOKEN: optional(process.env.UPSTASH_REDIS_REST_TOKEN),
+  CRON_SECRET: optional(process.env.CRON_SECRET),
 })

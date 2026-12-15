@@ -306,3 +306,33 @@ Both providers end at `/auth/continue`, which applies the exact rules password
 login uses (`lib/auth/post-sign-in.ts`): a member goes to their role's home, an
 invitee finishes onboarding, a new account on a school host joins a class by
 code, and a new account on the platform host starts a free classroom.
+
+## Due-date reminders
+
+`vercel.json` schedules `GET /api/cron/reminders` daily at 06:00 UTC (07:00 in
+Lagos). Each run reminds every enrolled student who has not handed in an
+assignment or quiz due in the next 24 hours, in-app and by email when Resend is
+configured. With a daily run and a 24-hour window, every deadline gets exactly
+one reminder between 0 and 24 hours before it is due.
+
+1. Set `CRON_SECRET` in Vercel (Production) to 16+ random characters:
+   `openssl rand -hex 32`. Vercel Cron sends it as `Authorization: Bearer …`.
+   Without it the route answers 503 and sends nothing.
+2. Apply migration `051_work_reminders.sql`. The `work_reminders` ledger is
+   what stops a student hearing the same reminder twice.
+3. Check it by hand:
+
+   ```bash
+   curl -s -H "Authorization: Bearer $CRON_SECRET" https://<app>/api/cron/reminders
+   # {"ok":true,"windowHours":24,"items":3,"sent":41}
+   ```
+
+   Running it again straight away reports `"sent":0`, which proves the ledger works.
+
+Tighter reminders: on Vercel Pro, change the schedule to `0 * * * *` (hourly)
+and the URL to `/api/cron/reminders?hours=3` for a "due in 3 hours" nudge.
+Hobby plans allow one run a day, so keep the daily schedule there.
+
+Lecturers also nudge by hand from **Missing work** (`/lecturer/missing`).
+Each student hears from a lecturer at most once a day per piece of work, and
+lecturers are rate-limited to 30 nudges every 10 minutes.

@@ -40,6 +40,11 @@ const integrationEnvVars: Array<{ name: string; feature: string; degradation: st
     degradation: 'notifications are in-app only; no email is sent',
   },
   {
+    name: 'CRON_SECRET',
+    feature: 'Due-date reminders',
+    degradation: 'the reminder job refuses to run, so students get no "due soon" nudges',
+  },
+  {
     name: 'UPSTASH_REDIS_REST_URL',
     feature: 'Distributed rate limiting',
     degradation: 'rate limits are per-instance only and enforce little on serverless',

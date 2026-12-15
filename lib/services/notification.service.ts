@@ -49,6 +49,36 @@ export class NotificationService {
     return data;
   }
 
+  /**
+   * One notification to each of the given users, in a single insert, plus the
+   * optional email. Used by reminders, where every recipient shares a message.
+   */
+  async notifyUsers(input: {
+    universityId: string;
+    userIds: string[];
+    title: string;
+    message: string;
+    type: NotificationPayload['type'];
+    linkUrl?: string;
+    email?: NotificationEmailBuilder;
+  }) {
+    const userIds = [...new Set(input.userIds)];
+    if (userIds.length === 0) return 0;
+    const { error } = await this.supabase.from('notifications').insert(
+      userIds.map((userId) => ({
+        university_id: input.universityId,
+        user_id: userId,
+        title: input.title,
+        content: input.message,
+        type: input.type,
+        link_url: input.linkUrl,
+      })),
+    );
+    if (error) throw new Error(error.message);
+    if (input.email) await this.emailRecipients(userIds, input.email);
+    return userIds.length;
+  }
+
   async sendToCourseStudents(universityId: string, courseSectionId: string, title: string, message: string, type: string, linkUrl?: string, email?: NotificationEmailBuilder) {
     const { data: students } = await this.supabase.from('course_enrollments')
       .select('student_id')
