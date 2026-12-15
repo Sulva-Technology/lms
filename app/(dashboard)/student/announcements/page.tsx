@@ -5,12 +5,19 @@ import { readOr } from "@/lib/safe-read";
 import { StudentReadService } from "@/lib/services/completion-read.service";
 import { createClient } from "@/lib/supabase/server";
 import { Bell } from "lucide-react";
+import { CommentThread } from "@/components/comments/CommentThread";
+import { CommentService } from "@/lib/services/comment.service";
 
 export default async function StudentAnnouncementsPage() {
   const session = await requireRole("student");
-  const service = new StudentReadService((await createClient()) as any);
+  const supabase = await createClient();
+  const service = new StudentReadService(supabase as any);
   const sectionIds = await readOr(service.getSectionIds(session.user.id), []);
   const announcements = await readOr(service.getAnnouncements(session.universityId!, sectionIds), []);
+  const threads = await readOr(
+    new CommentService(supabase).announcementThreads(announcements.map((item: any) => item.id), session.user.id),
+    {} as Record<string, any[]>,
+  );
 
   return (
     <GenericList title="Announcements" description="Official updates from your courses and university." icon={Bell}>
@@ -26,6 +33,7 @@ export default async function StudentAnnouncementsPage() {
             <span className="rounded-full border border-primary/25 bg-primary-soft px-3 py-1 text-xs font-medium text-primary capitalize">{item.target_scope}</span>
           </div>
           <p className="mt-4 text-sm leading-6 text-ink-muted">{item.content}</p>
+          <CommentThread target={{ kind: "announcement", announcementId: item.id }} initialComments={threads[item.id] || []} collapsed />
         </article>
       ))}
     </GenericList>

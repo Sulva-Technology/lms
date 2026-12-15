@@ -5,6 +5,9 @@ import { requireRole } from "@/lib/auth/guards";
 import { createClient } from "@/lib/supabase/server";
 import { ArrowLeft, FileText } from "lucide-react";
 import Link from "next/link";
+import { CommentThread } from "@/components/comments/CommentThread";
+import { CommentService } from "@/lib/services/comment.service";
+import { readOr } from "@/lib/safe-read";
 
 export default async function AssignmentDetailPage({
   params,
@@ -46,6 +49,10 @@ export default async function AssignmentDetailPage({
         .eq("student_id", session.user.id)
         .maybeSingle()
     : { data: null };
+
+  const privateThread = assignment && enrollment
+    ? await readOr(new CommentService(supabase).privateThread(assignmentId, session.user.id, session.user.id), [])
+    : [];
 
   // Server Components render once per request, so reading the clock here is
   // deterministic for that response. The client panel receives the result as a
@@ -90,6 +97,14 @@ export default async function AssignmentDetailPage({
           isPastDue={isPastDue}
         />
       )}
+      {assignment?.is_published && enrollment ? (
+        <div className="panel mt-6 rounded-card p-6">
+          <CommentThread
+            target={{ kind: "private", assignmentId: assignment.id, studentId: session.user.id }}
+            initialComments={privateThread}
+          />
+        </div>
+      ) : null}
     </GenericList>
   );
 }

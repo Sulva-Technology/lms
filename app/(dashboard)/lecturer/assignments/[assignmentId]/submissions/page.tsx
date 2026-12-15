@@ -6,13 +6,18 @@ import { readOr } from "@/lib/safe-read";
 import { createClient } from "@/lib/supabase/server";
 import { ArrowLeft, ClipboardCheck } from "lucide-react";
 import Link from "next/link";
+import { CommentThread } from "@/components/comments/CommentThread";
+import { CommentService } from "@/lib/services/comment.service";
 
 export default async function LecturerSubmissionsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ assignmentId: string }>;
+  searchParams: Promise<{ student?: string }>;
 }) {
   const { assignmentId } = await params;
+  const { student: focusStudent } = await searchParams;
   const session = await requireRole("lecturer");
   const supabase = await createClient();
 
@@ -54,6 +59,12 @@ export default async function LecturerSubmissionsPage({
     };
   });
 
+  const threads = assigned
+    ? await readOr(new CommentService(supabase).privateThreadsForAssignment(assignmentId, session.user.id), [])
+    : [];
+  // A notification links to one student's thread; show it first.
+  threads.sort((a, b) => Number(b.studentId === focusStudent) - Number(a.studentId === focusStudent));
+
   return (
     <GenericList title={`Submissions — ${assignment?.title || "Assignment"}`} icon={ClipboardCheck}>
       <div className="mb-4">
@@ -78,6 +89,27 @@ export default async function LecturerSubmissionsPage({
           submissions={submissions}
         />
       )}
+
+      {assigned && threads.length > 0 ? (
+        <section className="mt-8 space-y-4" aria-labelledby="private-questions">
+          <h2 id="private-questions" className="font-outfit text-xl font-semibold text-ink">
+            Private questions <span className="text-ink-subtle">({threads.length})</span>
+          </h2>
+          {threads.map((thread) => (
+            <div
+              key={thread.studentId}
+              id={`thread-${thread.studentId}`}
+              className={`panel rounded-card p-5 ${thread.studentId === focusStudent ? "ring-2 ring-primary/30" : ""}`}
+            >
+              <p className="font-semibold text-ink">{thread.studentName}</p>
+              <CommentThread
+                target={{ kind: "private", assignmentId, studentId: thread.studentId }}
+                initialComments={thread.comments}
+              />
+            </div>
+          ))}
+        </section>
+      ) : null}
     </GenericList>
   );
 }
